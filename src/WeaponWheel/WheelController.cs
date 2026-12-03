@@ -24,6 +24,11 @@ internal sealed class WheelController : IDisposable
     // Per slice, its windows in order (a More slice: all windows of all its apps, flattened).
     private List<IReadOnlyList<AppWindow>> _sliceWindows = new();
     private WheelSelection? _selection;
+    private static readonly string PinFile = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WeaponWheel", "pins.json");
+    // shortcut: reported to trace only; upgrade = tray balloon once the tray ticket (#17) lands
+    private PinBoard _pins = PinStore.Load(PinFile, msg => System.Diagnostics.Trace.WriteLine("WeaponWheel: " + msg));
+
     private Native.POINT _aimOrigin, _lastCursor;
 
     public WheelController()
@@ -134,10 +139,14 @@ internal sealed class WheelController : IDisposable
         switch (cmd)
         {
             case GestureCommand.OpenWheel:
-                _slices = SliceLayout.Arrange(WindowList.GroupByApp(WindowList.Snapshot(_wheel.Handle)));
+                var groups = WindowList.GroupByApp(WindowList.Snapshot(_wheel.Handle));
+                _slices = SliceLayout.Arrange(groups, g => g.Windows[0].ExePath, _pins);
                 _sliceWindows = _slices.Select(s => SliceWindows.Flatten(s.Apps, a => a.Windows)).ToList();
-                // Like normal Alt+Tab: start on the previous app (slice 0 is the one you're in).
-                _selection = new WheelSelection(_sliceWindows.Select(w => w.Count).ToList(), _slices.Count > 1 ? 1 : 0);
+                // Like normal Alt+Tab: start on the previous app, wherever pins put its slice (ADR 0003).
+                int start = groups.Count > 1 ? SliceLayout.SliceOf(_slices, groups[1]) : 0;
+                if (start < 0 || _sliceWindows[start].Count == 0)
+                    start = Math.Max(0, _sliceWindows.FindIndex(w => w.Count > 0));
+                _selection = new WheelSelection(_sliceWindows.Select(w => w.Count).ToList(), start);
                 Native.GetCursorPos(out _aimOrigin);
                 _lastCursor = _aimOrigin;
                 Render();
@@ -149,7 +158,7 @@ internal sealed class WheelController : IDisposable
             case GestureCommand.StepPrevious:
                 if (_slices.Count == 0 || _selection is null) break;
                 int step = cmd == GestureCommand.StepNext ? 1 : -1;
-                _selection.SelectSlice(((_selection.Slice + step) % _slices.Count + _slices.Count) % _slices.Count);
+                _selection.SelectSlice(SliceSteps.Step(_sliceWindows.Select(w => w.Count).ToList(), _selection.Slice, step));
                 Render();
                 break;
 
@@ -205,10 +214,10 @@ internal sealed class WheelController : IDisposable
         }
     }
 
-    /// <summary>The window the selection points at (slice + window inside it). Null only when there are no slices at all;
-    /// any other mismatch is a bug and throws.</summary>
+    /// <summary>The window the selection points at (slice + window inside it). Null when there are no slices or the slice is empty/faded;
+    /// a selection outside the lists is a bug and throws.</summary>
     private AppWindow? ShownWindow() =>
-        _selection is null || _sliceWindows.Count == 0 ? null : SliceWindows.Target(_sliceWindows, _selection);
+        _selection is null || _sliceWindows.Count == 0 || !SliceWindows.TryTarget(_sliceWindows, _selection, out var target) ? null : target;
 
     private void Render()
     {
@@ -240,6 +249,9 @@ internal sealed class WheelController : IDisposable
         if (!Native.SetForegroundWindow(hWnd) || Native.GetForegroundWindow() != hWnd)
             Native.SwitchToThisWindow(hWnd, true);
     }
+
+    /// <summary>Saves the pins to %AppData%\WeaponWheel\pins.json. Ticket #14 calls this.</summary>
+    internal void SavePins() => PinStore.Save(_pins, PinFile);
 
     public void Dispose()
     {

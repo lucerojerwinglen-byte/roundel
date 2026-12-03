@@ -185,24 +185,44 @@ public partial class WheelWindow : Window
             if (!hasSlice) continue;
 
             var slice = slices[i];
-            var app = slice.Apps[0];
             var textBrush = isSelected ? TextSelected : TextNormal;
-            _labels[i].Text = slice.IsMore ? "More" : app.Name;
             _labels[i].Foreground = textBrush;
-
-            // Icons keep their own colours on the teal slice; only text and the More glyph follow the slice.
-            var icon = slice.IsMore ? null : AppIcons.For(app.Windows[0].ExePath);
-            _icons[i].Source = icon;
-            _icons[i].Visibility = icon is null ? Visibility.Collapsed : Visibility.Visible;
-            _placeholders[i].Visibility = !slice.IsMore && icon is null ? Visibility.Visible : Visibility.Collapsed;
-            _moreGlyphs[i].Visibility = slice.IsMore ? Visibility.Visible : Visibility.Collapsed;
             _moreGlyphs[i].Foreground = textBrush;
-
-            string badge = SliceBadge.Text(slice.IsMore ? slice.Apps.Count : app.Windows.Count, slice.IsMore);
-            _badges[i].Visibility = badge.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             _badges[i].Background = isSelected ? BadgeSelectedFill : BadgeFill;
-            _badgeTexts[i].Text = badge;
             _badgeTexts[i].Foreground = isSelected ? BadgeSelectedText : BadgeText;
+
+            if (slice.Apps.Count == 0)
+            {
+                // Empty slice (nothing) or a pinned app that isn't running (its icon at ~35%, no badge).
+                var faded = slice.FadedPinKey is null ? null : AppIcons.For(slice.FadedPinKey);
+                _labels[i].Text = "";
+                _icons[i].Source = faded;
+                _icons[i].Opacity = 0.35;
+                _icons[i].Visibility = faded is null ? Visibility.Collapsed : Visibility.Visible;
+                // A pinned app with no icon still shows the placeholder (faded), so it never looks like an empty slot.
+                _placeholders[i].Opacity = 0.35;
+                _placeholders[i].Visibility = slice.FadedPinKey is not null && faded is null ? Visibility.Visible : Visibility.Collapsed;
+                _moreGlyphs[i].Visibility = Visibility.Collapsed;
+                _badges[i].Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                var app = slice.Apps[0];
+                _labels[i].Text = slice.IsMore ? "More" : app.Name;
+
+                // Icons keep their own colours on the teal slice; only text and the More glyph follow the slice.
+                var icon = slice.IsMore ? null : AppIcons.For(app.Windows[0].ExePath);
+                _icons[i].Source = icon;
+                _icons[i].Opacity = 1;
+                _placeholders[i].Opacity = 1;
+                _icons[i].Visibility = icon is null ? Visibility.Collapsed : Visibility.Visible;
+                _placeholders[i].Visibility = !slice.IsMore && icon is null ? Visibility.Visible : Visibility.Collapsed;
+                _moreGlyphs[i].Visibility = slice.IsMore ? Visibility.Visible : Visibility.Collapsed;
+
+                string badge = SliceBadge.Text(slice.IsMore ? slice.Apps.Count : app.Windows.Count, slice.IsMore);
+                _badges[i].Visibility = badge.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+                _badgeTexts[i].Text = badge;
+            }
 
             content.Measure(new Size(LabelWidth, double.PositiveInfinity));
             Canvas.SetTop(content, _contentCentreY[i] - content.DesiredSize.Height / 2);

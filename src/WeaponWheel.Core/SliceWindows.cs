@@ -10,4 +10,16 @@ public static class SliceWindows
     /// <summary>The window the selection points at: windowsPerSlice[selection.Slice][selection.Window]. A selection outside the lists is a bug and throws.</summary>
     public static TWindow Target<TWindow>(IReadOnlyList<IReadOnlyList<TWindow>> windowsPerSlice, WheelSelection selection)
         => windowsPerSlice[selection.Slice][selection.Window]; // plain indexing: out of range throws
+
+    /// <summary>False when the selected slice has no windows (empty or faded pin).</summary>
+    public static bool TryTarget<TWindow>(IReadOnlyList<IReadOnlyList<TWindow>> windowsPerSlice, WheelSelection selection, out TWindow? target)
+    {
+        if (windowsPerSlice[selection.Slice].Count == 0)
+        {
+            target = default;
+            return false;
+        }
+        target = Target(windowsPerSlice, selection);
+        return true;
+    }
 }
