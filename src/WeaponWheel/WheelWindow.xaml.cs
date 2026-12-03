@@ -98,25 +98,27 @@ public partial class WheelWindow : Window
 
     internal IntPtr Handle => new WindowInteropHelper(this).EnsureHandle();
 
-    internal void Render(IReadOnlyList<AppGroup> apps, int selected)
+    internal void Render(IReadOnlyList<Slice<AppGroup>> slices, int selected)
     {
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < SliceLayout.SliceCount; i++)
         {
-            bool hasApp = i < apps.Count;
-            bool isSelected = hasApp && i == selected;
+            bool hasSlice = i < slices.Count;
+            bool isSelected = hasSlice && i == selected;
             _wedges[i].Fill = isSelected ? WedgeSelectedFill : WedgeFill;
 
             var label = _labels[i];
-            label.Visibility = hasApp ? Visibility.Visible : Visibility.Collapsed;
-            if (!hasApp) continue;
+            label.Visibility = hasSlice ? Visibility.Visible : Visibility.Collapsed;
+            if (!hasSlice) continue;
 
-            var app = apps[i];
-            label.Text = app.Windows.Count > 1 ? $"{app.Name} ({app.Windows.Count})" : app.Name;
+            var slice = slices[i];
+            var app = slice.Apps[0];
+            label.Text = slice.IsMore ? $"More ({slice.Apps.Count})"
+                : app.Windows.Count > 1 ? $"{app.Name} ({app.Windows.Count})" : app.Name;
             label.Foreground = isSelected ? TextSelected : TextNormal;
             label.Measure(new Size(LabelWidth, double.PositiveInfinity));
             Canvas.SetTop(label, _labelCentreY[i] - label.DesiredSize.Height / 2);
         }
-        CenterText.Text = selected >= 0 && selected < apps.Count ? apps[selected].Windows[0].Title : "Aim at an app";
+        CenterText.Text = selected >= 0 && selected < slices.Count ? slices[selected].Apps[0].Windows[0].Title : "Aim at an app";
     }
 
     /// <summary>Sets the start state of the open animation (hidden, slightly small) before the window is shown.</summary>

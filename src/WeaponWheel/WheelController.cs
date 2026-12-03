@@ -19,7 +19,7 @@ internal sealed class WheelController : IDisposable
     private readonly KeyboardHook _hook;
 
     private bool _altDown, _swallowTabUp, _swallowEscUp;
-    private List<AppGroup> _apps = new();
+    private IReadOnlyList<Slice<AppGroup>> _slices = new List<Slice<AppGroup>>();
     private int _selected = -1;
     private Native.POINT _aimOrigin, _lastCursor;
 
@@ -102,21 +102,21 @@ internal sealed class WheelController : IDisposable
         switch (cmd)
         {
             case GestureCommand.OpenWheel:
-                _apps = WindowList.GroupByApp(WindowList.Snapshot(_wheel.Handle));
+                _slices = SliceLayout.Arrange(WindowList.GroupByApp(WindowList.Snapshot(_wheel.Handle)));
                 // Like normal Alt+Tab: start on the previous app (slice 0 is the one you're in).
-                _selected = _apps.Count > 1 ? 1 : 0;
+                _selected = _slices.Count > 1 ? 1 : 0;
                 Native.GetCursorPos(out _aimOrigin);
                 _lastCursor = _aimOrigin;
-                _wheel.Render(_apps, _selected);
+                _wheel.Render(_slices, _selected);
                 _wheel.ShowCentredOn(_aimOrigin);
                 break;
 
             case GestureCommand.StepNext:
             case GestureCommand.StepPrevious:
-                if (_apps.Count == 0) break;
+                if (_slices.Count == 0) break;
                 int step = cmd == GestureCommand.StepNext ? 1 : -1;
-                _selected = ((_selected + step) % _apps.Count + _apps.Count) % _apps.Count;
-                _wheel.Render(_apps, _selected);
+                _selected = ((_selected + step) % _slices.Count + _slices.Count) % _slices.Count;
+                _wheel.Render(_slices, _selected);
                 break;
 
             case GestureCommand.JumpToLast:
@@ -127,7 +127,7 @@ internal sealed class WheelController : IDisposable
 
             case GestureCommand.SwitchToSelected:
                 Close();
-                if (_selected >= 0 && _selected < _apps.Count) SwitchTo(_apps[_selected].Windows[0].Handle);
+                if (_selected >= 0 && _selected < _slices.Count) SwitchTo(_slices[_selected].Apps[0].Windows[0].Handle);
                 break;
 
             case GestureCommand.Cancel:
@@ -153,11 +153,11 @@ internal sealed class WheelController : IDisposable
         if (cursor.X == _lastCursor.X && cursor.Y == _lastCursor.Y) return;
         _lastCursor = cursor;
 
-        int pick = SliceAim.Pick(cursor.X - _aimOrigin.X, cursor.Y - _aimOrigin.Y, _selected, 8, MouseDeadZonePx);
-        if (pick != _selected && pick < _apps.Count)
+        int pick = SliceAim.Pick(cursor.X - _aimOrigin.X, cursor.Y - _aimOrigin.Y, _selected, SliceLayout.SliceCount, MouseDeadZonePx);
+        if (pick != _selected && pick < _slices.Count)
         {
             _selected = pick;
-            _wheel.Render(_apps, _selected);
+            _wheel.Render(_slices, _selected);
         }
     }
 

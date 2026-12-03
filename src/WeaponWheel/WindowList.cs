@@ -32,11 +32,10 @@ internal static class WindowList
         return result;
     }
 
-    /// <summary>One group per app, in order of each app's most recent window. At most <paramref name="max"/> apps.</summary>
-    public static List<AppGroup> GroupByApp(IEnumerable<AppWindow> windows, int max = 8) =>
+    /// <summary>One group per app, in order of each app's most recent window. No cap: SliceLayout decides what fits.</summary>
+    public static List<AppGroup> GroupByApp(IEnumerable<AppWindow> windows) =>
         windows.GroupBy(w => w.AppName)
                .Select(g => new AppGroup(g.Key, g.ToList()))
-               .Take(max)
                .ToList();
 
     // The same rules Windows' own switcher roughly follows.
