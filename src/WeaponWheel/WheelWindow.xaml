@@ -1,0 +1,15 @@
+<Window x:Class="WeaponWheel.WheelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Weapon Wheel" Width="440" Height="440"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
+        Left="-10000" Top="-10000">
+    <!-- Ticket #1: deliberately plain. The real look comes in step 4. -->
+    <Grid>
+        <Ellipse Fill="#E618181B" />
+        <Canvas x:Name="Labels" Width="440" Height="440" />
+        <TextBlock x:Name="CenterText" Width="200" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   TextAlignment="Center" TextWrapping="Wrap" Foreground="#F4F4F5" FontSize="14" />
+    </Grid>
+</Window>
