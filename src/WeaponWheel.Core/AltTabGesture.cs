@@ -1,6 +1,6 @@
 namespace WeaponWheel.Core;
 
-public enum GestureCommand { None, OpenWheel, StepNext, StepPrevious, JumpToLast, SwitchToSelected, Cancel }
+public enum GestureCommand { None, OpenWheel, StepNext, StepPrevious, JumpToLast, SwitchToSelected, Cancel, CycleNext, CyclePrevious }
 
 /// <summary>Turns Alt / Tab / Esc key events into wheel commands. Pure logic: no Windows calls,
 /// so it can be tested without a keyboard. Times are in milliseconds.</summary>
@@ -67,6 +67,10 @@ public sealed class AltTabGesture
             _ => GestureCommand.None,
         };
     }
+
+    /// <summary>Q/E or scroll: cycle windows inside the selected slice. Only while the wheel is open.</summary>
+    public GestureCommand Cycle(bool next) =>
+        _state == State.Open ? (next ? GestureCommand.CycleNext : GestureCommand.CyclePrevious) : GestureCommand.None;
 
     public GestureCommand Escape()
     {

@@ -1,0 +1,13 @@
+namespace WeaponWheel.Core;
+
+/// <summary>Turns slices of apps into the windows the wheel cycles through and switches to. </summary>
+public static class SliceWindows
+{
+    /// <summary>All windows of a slice's apps, in app order then window order (the More slice holds several apps).</summary>
+    public static IReadOnlyList<TWindow> Flatten<TApp, TWindow>(IReadOnlyList<TApp> apps, Func<TApp, IReadOnlyList<TWindow>> windowsOf)
+        => apps.SelectMany(windowsOf).ToList();
+
+    /// <summary>The window the selection points at: windowsPerSlice[selection.Slice][selection.Window]. A selection outside the lists is a bug and throws.</summary>
+    public static TWindow Target<TWindow>(IReadOnlyList<IReadOnlyList<TWindow>> windowsPerSlice, WheelSelection selection)
+        => windowsPerSlice[selection.Slice][selection.Window]; // plain indexing: out of range throws
+}
