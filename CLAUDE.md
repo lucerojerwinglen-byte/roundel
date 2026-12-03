@@ -6,14 +6,15 @@ Weapon Wheel: a Windows utility that replaces the Alt+Tab switcher with a radial
 ## Working agreement
 
 All work in this repo follows `docs/agents/senior-loop.md`. Read it before planning or
-implementing anything.
+implementing anything. Work runs in **phases**: the main session orchestrates the helper
+subagents in `.claude/agents/` as set out in `docs/agents/orchestrator.md` (ADR 0006).
 
 ## Project brain (read these first, then only what the task needs)
 
 - `CONTEXT.md` — what the project is + its glossary.
 - `docs/adr/README.md` — index of every decision; open only the relevant ADRs.
 - `docs/agents/domain.md` — how to use and update the two above.
-- Issues aren't set up yet — see `docs/agents/issue-tracker.md`.
+- `docs/agents/issue-tracker.md` — GitHub Issues via `gh`; a phase is a milestone.
 
 ## Commands
 
