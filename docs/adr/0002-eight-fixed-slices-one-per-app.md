@@ -13,7 +13,7 @@ shifting, muscle memory never forms (the whole point of a game-style wheel).
 
 - **One slice per app.** The app's windows are cycled inside the slice (scroll, or Q/E), and the
   centre shows `‹ 1 / 3 ›`.
-- **Always 8 slices of 45°.** The 8th is "More (n)" when more than 8 apps are open; its apps
+- **Always 8 slices of 45°.** The 8th is "More" (its badge shows the app count) when more than 8 apps are open; its apps
   are cycled the same way.
 - **Pinned + recent.** Pinned apps keep fixed slices. Other apps fill the empty slices in
   most-recently-used order.

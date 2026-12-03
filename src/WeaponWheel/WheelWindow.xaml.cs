@@ -17,10 +17,22 @@ public partial class WheelWindow : Window
     private static readonly Brush WedgeSelectedFill = Frozen("#EB0D9488"); // teal accent
     private static readonly Brush TextNormal = Frozen("#F4F4F5");
     private static readonly Brush TextSelected = Brushes.White;
+    private static readonly Brush IconPlaceholderFill = Frozen("#3F3F46");
+    private static readonly Brush BadgeFill = Frozen("#F4F4F5");
+    private static readonly Brush BadgeText = Frozen("#18181B");
+    private static readonly Brush BadgeSelectedFill = Brushes.White;
+    private static readonly Brush BadgeSelectedText = Frozen("#0D9488");
+    private const double IconSize = 32;
 
     private readonly Path[] _wedges = new Path[8];
+    private readonly StackPanel[] _contents = new StackPanel[8];
+    private readonly Image[] _icons = new Image[8];
+    private readonly Border[] _placeholders = new Border[8];
+    private readonly TextBlock[] _moreGlyphs = new TextBlock[8];
+    private readonly Border[] _badges = new Border[8];
+    private readonly TextBlock[] _badgeTexts = new TextBlock[8];
     private readonly TextBlock[] _labels = new TextBlock[8];
-    private readonly double[] _labelCentreY = new double[8];
+    private readonly double[] _contentCentreY = new double[8];
 
     private static Brush Frozen(string hex)
     {
@@ -60,21 +72,68 @@ public partial class WheelWindow : Window
             Wedges.Children.Add(_wedges[i]);
 
             var (ox, oy) = WheelGeometry.ContentOffset(i);
-            _labels[i] = new TextBlock
-            {
-                Width = LabelWidth,
-                TextAlignment = TextAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = TextNormal,
-                IsHitTestVisible = false,
-                Visibility = Visibility.Collapsed,
-            };
-            Canvas.SetLeft(_labels[i], c + ox - LabelWidth / 2);
-            _labelCentreY[i] = c + oy;
-            Wedges.Children.Add(_labels[i]);
+            _contents[i] = BuildSliceContent(i);
+            Canvas.SetLeft(_contents[i], c + ox - LabelWidth / 2);
+            _contentCentreY[i] = c + oy;
+            Wedges.Children.Add(_contents[i]);
         }
+    }
+
+    /// <summary>One slice's content: a 32x32 icon area (icon, placeholder or More glyph) with a badge, above the name.</summary>
+    private StackPanel BuildSliceContent(int i)
+    {
+        _icons[i] = new Image { Width = IconSize, Height = IconSize, Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(_icons[i], BitmapScalingMode.HighQuality);
+        _placeholders[i] = new Border { Width = IconSize, Height = IconSize, CornerRadius = new CornerRadius(8), Background = IconPlaceholderFill };
+        _moreGlyphs[i] = new TextBlock
+        {
+            Text = "\u22EF", // "⋯"
+            FontSize = 24,
+            FontWeight = FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var iconBox = new Grid { Width = IconSize, Height = IconSize };
+        iconBox.Children.Add(_placeholders[i]);
+        iconBox.Children.Add(_icons[i]);
+        iconBox.Children.Add(_moreGlyphs[i]);
+
+        _badgeTexts[i] = new TextBlock
+        {
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _badges[i] = new Border
+        {
+            Height = 18,
+            MinWidth = 18,
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(5, 0, 5, 0),
+            Child = _badgeTexts[i],
+        };
+        // A Canvas never clips, so the badge can hang off the icon's top-right corner.
+        var iconArea = new Canvas { Width = IconSize, Height = IconSize, HorizontalAlignment = HorizontalAlignment.Center };
+        iconArea.Children.Add(iconBox);
+        iconArea.Children.Add(_badges[i]);
+        Canvas.SetRight(_badges[i], -14);
+        Canvas.SetTop(_badges[i], -6);
+
+        _labels[i] = new TextBlock
+        {
+            Width = LabelWidth,
+            Margin = new Thickness(0, 6, 0, 0),
+            TextAlignment = TextAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+        };
+
+        var content = new StackPanel { Width = LabelWidth, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        content.Children.Add(iconArea);
+        content.Children.Add(_labels[i]);
+        return content;
     }
 
     private static Geometry WedgeGeometry(double c, double startDeg, double endDeg)
@@ -106,17 +165,32 @@ public partial class WheelWindow : Window
             bool isSelected = hasSlice && i == selected;
             _wedges[i].Fill = isSelected ? WedgeSelectedFill : WedgeFill;
 
-            var label = _labels[i];
-            label.Visibility = hasSlice ? Visibility.Visible : Visibility.Collapsed;
+            var content = _contents[i];
+            content.Visibility = hasSlice ? Visibility.Visible : Visibility.Collapsed;
             if (!hasSlice) continue;
 
             var slice = slices[i];
             var app = slice.Apps[0];
-            label.Text = slice.IsMore ? $"More ({slice.Apps.Count})"
-                : app.Windows.Count > 1 ? $"{app.Name} ({app.Windows.Count})" : app.Name;
-            label.Foreground = isSelected ? TextSelected : TextNormal;
-            label.Measure(new Size(LabelWidth, double.PositiveInfinity));
-            Canvas.SetTop(label, _labelCentreY[i] - label.DesiredSize.Height / 2);
+            var textBrush = isSelected ? TextSelected : TextNormal;
+            _labels[i].Text = slice.IsMore ? "More" : app.Name;
+            _labels[i].Foreground = textBrush;
+
+            // Icons keep their own colours on the teal slice; only text and the More glyph follow the slice.
+            var icon = slice.IsMore ? null : AppIcons.For(app.Windows[0].ExePath);
+            _icons[i].Source = icon;
+            _icons[i].Visibility = icon is null ? Visibility.Collapsed : Visibility.Visible;
+            _placeholders[i].Visibility = !slice.IsMore && icon is null ? Visibility.Visible : Visibility.Collapsed;
+            _moreGlyphs[i].Visibility = slice.IsMore ? Visibility.Visible : Visibility.Collapsed;
+            _moreGlyphs[i].Foreground = textBrush;
+
+            string badge = SliceBadge.Text(slice.IsMore ? slice.Apps.Count : app.Windows.Count, slice.IsMore);
+            _badges[i].Visibility = badge.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            _badges[i].Background = isSelected ? BadgeSelectedFill : BadgeFill;
+            _badgeTexts[i].Text = badge;
+            _badgeTexts[i].Foreground = isSelected ? BadgeSelectedText : BadgeText;
+
+            content.Measure(new Size(LabelWidth, double.PositiveInfinity));
+            Canvas.SetTop(content, _contentCentreY[i] - content.DesiredSize.Height / 2);
         }
         CenterText.Text = selected >= 0 && selected < slices.Count ? slices[selected].Apps[0].Windows[0].Title : "Aim at an app";
     }

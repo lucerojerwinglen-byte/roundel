@@ -121,6 +121,7 @@ internal sealed class WheelController : IDisposable
 
             case GestureCommand.JumpToLast:
                 Close();
+                // shortcut: Snapshot also looks up exe paths a quick tap doesn't use (<1 ms); upgrade = look up paths lazily in AppIcons if quick tap ever feels slow.
                 var windows = WindowList.Snapshot(_wheel.Handle);
                 if (windows.Count > 1) SwitchTo(windows[1].Handle);
                 break;
