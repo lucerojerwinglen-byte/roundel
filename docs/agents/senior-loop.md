@@ -47,6 +47,23 @@ Rules for the chain:
 
 ---
 
+## Phases (default in this repo)
+
+Work runs in **phases**: a batch of related tickets (one GitHub milestone) done one after
+another, with helper subagents doing the steps. Who does what, and the four stops, are in
+`docs/agents/orchestrator.md` (why: ADR 0006). Inside a phase:
+
+- Each ticket still gets its own failing test, its own review and its own commit.
+- The branch is `phase-<n>-<slug>`, one per phase; the PR closes every ticket in it.
+- The owner approves at the phase stops instead of after every ticket. A serious problem
+  still stops work at once.
+- Git: commit, push and PR only when the owner says so, which overrides the "allowed without
+  asking" list below for phase work.
+
+"Solo mode" runs a single ticket the old way, under the rest of this file.
+
+---
+
 ## One-sitting mode
 
 For a feature that is one coherent unit, the unit of work may be "one feature" instead of

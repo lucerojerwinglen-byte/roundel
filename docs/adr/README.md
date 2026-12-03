@@ -10,3 +10,4 @@ read both); **RETIRED by NNNN** (the feature it decided is gone); **SUPERSEDED b
 - [0003](0003-gesture-and-keys.md) — Aim or Tab, release Alt to switch, 150 ms quick tap, key map — active
 - [0004](0004-run-unelevated-in-v1.md) — Run unelevated; normal switcher appears over admin windows — active
 - [0005](0005-look-game-feel-own-design.md) — Game-wheel feel, own look: dark glass + teal #0D9488 — active
+- [0006](0006-orchestrator-and-helpers.md) — Main session orchestrates 6 helper subagents; work in phases with 4 stops — active
