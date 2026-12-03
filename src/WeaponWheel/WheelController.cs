@@ -66,6 +66,14 @@ internal sealed class WheelController : IDisposable
 
         if (vk == Native.VK_TAB && (_altDown || _swallowTabUp))
         {
+            if (_gesture.IsPaused)
+            {
+                // Paused (#17): Windows keeps Alt+Tab. Only swallow the up of a Tab whose down we swallowed before the pause.
+                if (isDown) { _swallowTabUp = false; return false; }
+                if (_swallowTabUp) { _swallowTabUp = false; return true; }
+                return false;
+            }
+
             if (isDown)
             {
                 bool wasActive = _gesture.IsActive;
@@ -394,6 +402,25 @@ internal sealed class WheelController : IDisposable
 
     /// <summary>Saves the pins to %AppData%\WeaponWheel\pins.json. Ticket #14 calls this.</summary>
     internal void SavePins() => PinStore.Save(_pins, PinFile);
+
+    public bool IsPaused => _gesture.IsPaused;
+
+    /// <summary>Tray Pause (#17): the gesture ignores everything, so the hook swallows nothing and Windows keeps Alt+Tab.
+    /// An open wheel is closed without switching. Must be called on the UI thread.</summary>
+    public void SetPaused(bool paused)
+    {
+        if (paused == _gesture.IsPaused) return;
+        if (paused)
+        {
+            _gesture.Pause();
+            Close();
+        }
+        else
+        {
+            _gesture.Resume();
+            if (_altDown) _gesture.AltDown(); // Alt held through Resume arms the gesture
+        }
+    }
 
     public void Dispose()
     {
