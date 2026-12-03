@@ -1,0 +1,12 @@
+# ADR index
+
+Read this first, then open only the ADRs that touch the area you're working in. One line
+per ADR: number, gist, status. Statuses: **active**; **amended by NNNN** (still holds,
+read both); **RETIRED by NNNN** (the feature it decided is gone); **SUPERSEDED by NNNN**
+(replaced — read the newer one instead). When you add an ADR, add its line here.
+
+- [0001](0001-csharp-wpf-dotnet8.md) — C# + WPF on .NET 8; native DWM live previews; logic in Core — active
+- [0002](0002-eight-fixed-slices-one-per-app.md) — 8 fixed slices, one per app, pinned + recent, More slice — active
+- [0003](0003-gesture-and-keys.md) — Aim or Tab, release Alt to switch, 150 ms quick tap, key map — active
+- [0004](0004-run-unelevated-in-v1.md) — Run unelevated; normal switcher appears over admin windows — active
+- [0005](0005-look-game-feel-own-design.md) — Game-wheel feel, own look: dark glass + teal #0D9488 — active
