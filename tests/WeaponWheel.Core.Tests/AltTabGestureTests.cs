@@ -1,0 +1,77 @@
+using WeaponWheel.Core;
+
+namespace WeaponWheel.Core.Tests;
+
+public class AltTabGestureTests
+{
+    [Fact]
+    public void Quick_tap_jumps_to_last_window_without_opening_wheel()
+    {
+        var g = new AltTabGesture();
+        g.AltDown();
+        Assert.Equal(GestureCommand.None, g.Tab(atMs: 1000, shift: false));
+        Assert.Equal(GestureCommand.None, g.Tick(atMs: 1100));
+        Assert.Equal(GestureCommand.JumpToLast, g.AltUp(atMs: 1120));
+    }
+
+    [Fact]
+    public void Holding_past_150ms_opens_the_wheel()
+    {
+        var g = new AltTabGesture();
+        g.AltDown();
+        g.Tab(atMs: 1000, shift: false);
+        Assert.Equal(GestureCommand.OpenWheel, g.Tick(atMs: 1150));
+        Assert.True(g.IsWheelOpen);
+    }
+
+    [Fact]
+    public void Second_tab_before_150ms_opens_the_wheel_straight_away()
+    {
+        var g = new AltTabGesture();
+        g.AltDown();
+        g.Tab(atMs: 1000, shift: false);
+        Assert.Equal(GestureCommand.OpenWheel, g.Tab(atMs: 1060, shift: false));
+    }
+
+    [Fact]
+    public void Tab_and_shift_tab_step_slices_while_open()
+    {
+        var g = OpenWheel();
+        Assert.Equal(GestureCommand.StepNext, g.Tab(atMs: 2000, shift: false));
+        Assert.Equal(GestureCommand.StepPrevious, g.Tab(atMs: 2100, shift: true));
+    }
+
+    [Fact]
+    public void Releasing_alt_while_open_switches_to_selected()
+    {
+        var g = OpenWheel();
+        Assert.Equal(GestureCommand.SwitchToSelected, g.AltUp(atMs: 3000));
+        Assert.False(g.IsWheelOpen);
+    }
+
+    [Fact]
+    public void Escape_while_open_cancels_and_alt_release_then_does_nothing()
+    {
+        var g = OpenWheel();
+        Assert.Equal(GestureCommand.Cancel, g.Escape());
+        Assert.False(g.IsWheelOpen);
+        Assert.Equal(GestureCommand.None, g.AltUp(atMs: 3000));
+    }
+
+    [Fact]
+    public void Alt_alone_does_nothing()
+    {
+        var g = new AltTabGesture();
+        g.AltDown();
+        Assert.Equal(GestureCommand.None, g.AltUp(atMs: 500));
+    }
+
+    private static AltTabGesture OpenWheel()
+    {
+        var g = new AltTabGesture();
+        g.AltDown();
+        g.Tab(atMs: 1000, shift: false);
+        g.Tick(atMs: 1200);
+        return g;
+    }
+}
