@@ -1,6 +1,6 @@
-# 0005 — Look: game-wheel feel, our own design (dark glass + teal)
+# 0005 — Look: game-wheel feel, our own design (disc + steel blue; was dark glass + teal)
 
-- Status: active, amended 2026-12-04 (icon colours; see the end)
+- Status: active, amended 2026-12-04 three times (icon colours; disc look + steel blue; blur method — see the end)
 - Date: 2026-12-03
 
 ## Context
@@ -26,3 +26,23 @@ branding would make it a clone and cause problems once the repo goes public.
 Real app icons keep their own colours on every slice, including the selected teal one. The
 "white icon" came from the preview's line-drawn placeholder icons; a white silhouette of a real
 app icon is harder to recognise, and the owner chose recognisable over a perfect match.
+
+## Amendment (2026-12-04, Phase 5 ticket #18)
+
+The owner chose a new look from the private preview
+https://claude.ai/artifact/VTs6LjpSTJ11bouWHRnA81 (the "disc look", from his own reference
+screenshots of a radial switcher):
+
+- One solid dark disc with thin dividers and a dark rim, replacing separate glass wedges.
+- Accent changes from teal #0D9488 to **steel blue**: the selected slice is a steel-blue fill
+  (#233247 inside to #5E80AD at the rim); a glowing **current-app arc** (#4F8DF0) on the
+  outer edge marks the app in front when the wheel opened.
+- Each slice shows its slot number under the icon (`3 / 7`); an empty slot shows only a faint number.
+- Centre: app name in a bold condensed face, window title, the live thumbnail (kept), `‹ n / m ›`.
+- Stronger dim + blur behind (#16).
+- No APPS / PINNED tabs: pins stay in the one wheel (ADR 0002) and Q/E keep cycling windows (ADR 0003).
+- Blur (owner choice 2026-12-04, #16): a separate full-screen backdrop window blurs the desktop with the
+  undocumented `SetWindowCompositionAttribute` acrylic accent. Windows has no supported blur-behind for a
+  never-active window. A WPF dim layer (0.5, 160 ms ease-out) fades on top of it. If the call fails, or
+  "Transparency effects" is off, it falls back to dim only. Trade-off: a Windows update could silently drop
+  the blur; the dim keeps working.

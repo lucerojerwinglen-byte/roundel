@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -8,22 +9,19 @@ using WeaponWheel.Core;
 
 namespace WeaponWheel;
 
-/// <summary>The "Dark glass" wheel (ADR 0005): 8 wedges, slice 0 at the top, then clockwise.</summary>
+/// <summary>The "disc" wheel (ADR 0005): 8 slices, slice 0 at the top, then clockwise.</summary>
 public partial class WheelWindow : Window
 {
     private const double SizeDip = WheelGeometry.Size, LabelWidth = 96;
-    private static readonly Brush WedgeFill = Frozen("#D618181B");
-    private static readonly Brush WedgeStroke = Frozen("#12FFFFFF");
-    private static readonly Brush WedgeSelectedFill = Frozen("#EB0D9488"); // teal accent
-    private static readonly Brush TextNormal = Frozen("#F4F4F5");
-    private static readonly Brush TextSelected = Brushes.White;
+    private static readonly Brush TextWhite = Brushes.White;
+    private static readonly Brush NumberFaint = Frozen("#47FFFFFF");   // empty slot: white at 28%
+    private static readonly Brush NumberTotal = Frozen("#80FFFFFF");   // "/ 7": white at 50%
     private static readonly Brush IconPlaceholderFill = Frozen("#3F3F46");
-    private static readonly Brush BadgeFill = Frozen("#F4F4F5");
-    private static readonly Brush BadgeText = Frozen("#18181B");
-    private static readonly Brush BadgeSelectedFill = Brushes.White;
-    private static readonly Brush BadgeSelectedText = Frozen("#0D9488");
-    private const double IconSize = 32;
-    private const double ThumbBoxWidth = 150, ThumbBoxHeight = 94, ThumbBoxBorder = 1;
+    private static readonly Brush BadgeFill = Frozen("#F2F4F7");
+    private static readonly Brush BadgeText = Frozen("#111318");
+    private const double IconSize = 40;
+    private const double ArcRadius = WheelGeometry.OuterRadius + 2; // preview: wedge radius + 2
+    private const double ThumbBoxWidth = 136, ThumbBoxHeight = 80, ThumbBoxBorder = 1;
 
     private LiveThumbnail? _thumbnail;
     private IntPtr _shownHandle;           // window shown in the centre preview, or zero
@@ -32,14 +30,16 @@ public partial class WheelWindow : Window
     private int _leftPx, _topPx;           // wheel's top-left on screen, physical pixels
     private double _scale = 1;             // monitor DPI / 96 used for the wheel
 
-    private readonly Path[] _wedges = new Path[8];
+    private readonly Geometry[] _wedgeShapes = new Geometry[8];
+    private readonly Geometry[] _arcShapes = new Geometry[8];
     private readonly StackPanel[] _contents = new StackPanel[8];
     private readonly Image[] _icons = new Image[8];
     private readonly Border[] _placeholders = new Border[8];
     private readonly TextBlock[] _moreGlyphs = new TextBlock[8];
     private readonly Border[] _badges = new Border[8];
     private readonly TextBlock[] _badgeTexts = new TextBlock[8];
-    private readonly TextBlock[] _labels = new TextBlock[8];
+    private readonly TextBlock[] _numbers = new TextBlock[8]; // "3 / 7" under the icon
+    private readonly Run[] _numberMain = new Run[8], _numberRest = new Run[8];
     private readonly double[] _contentCentreY = new double[8];
 
     private static Brush Frozen(string hex)
@@ -52,7 +52,7 @@ public partial class WheelWindow : Window
     public WheelWindow()
     {
         InitializeComponent();
-        BuildWedges();
+        BuildSliceShapes();
         SourceInitialized += (_, _) =>
         {
             // Never take focus, and stay out of our own window list.
@@ -67,41 +67,50 @@ public partial class WheelWindow : Window
         Closing += (_, _) => _thumbnail?.Dispose();
     }
 
-    /// <summary>Builds the 8 wedges and their labels once; Render only changes fills and text.</summary>
-    private void BuildWedges()
+    /// <summary>Builds the dividers, the 8 selectable wedge/arc shapes and the slice contents once; Render only picks shapes and sets text.</summary>
+    private void BuildSliceShapes()
     {
         double c = SizeDip / 2;
+        var dividers = new StreamGeometry();
+        using (var ctx = dividers.Open())
+            for (int i = 0; i < 8; i++)
+            {
+                double edge = WheelGeometry.CentreAngle(i) - 22.5; // preview: dividers on the slice edges, hub to rim
+                ctx.BeginFigure(PointAt(c, WheelGeometry.InnerRadius, edge), false, false);
+                ctx.LineTo(PointAt(c, WheelGeometry.OuterRadius, edge), true, false);
+            }
+        dividers.Freeze();
+        Dividers.Data = dividers;
+
         for (int i = 0; i < 8; i++)
         {
-            var (start, end) = WheelGeometry.WedgeAngles(i);
-            _wedges[i] = new Path
-            {
-                Data = WedgeGeometry(c, start, end),
-                Fill = WedgeFill,
-                Stroke = WedgeStroke,
-                StrokeThickness = 1,
-            };
-            Wedges.Children.Add(_wedges[i]);
+            double start = WheelGeometry.CentreAngle(i) - 22.5, end = start + 45;
+            _wedgeShapes[i] = WedgeGeometry(c, start, end);
+            _arcShapes[i] = ArcGeometry(c, start + 3, end - 3); // preview: 3 degrees in from each edge
 
+            // ContentOffset (196, pinned by tests) is centred for the old 128 hub; push it out to the middle of the ring.
+            double push = (WheelGeometry.InnerRadius + WheelGeometry.OuterRadius) / 2 / WheelGeometry.ContentRadius;
             var (ox, oy) = WheelGeometry.ContentOffset(i);
+            (ox, oy) = (ox * push, oy * push);
             _contents[i] = BuildSliceContent(i);
             Canvas.SetLeft(_contents[i], c + ox - LabelWidth / 2);
             _contentCentreY[i] = c + oy;
-            Wedges.Children.Add(_contents[i]);
+            SliceContents.Children.Add(_contents[i]);
         }
     }
 
-    /// <summary>One slice's content: a 32x32 icon area (icon, placeholder or More glyph) with a badge, above the name.</summary>
+    /// <summary>One slice's content: a 40x40 icon area (icon, placeholder or More glyph) with a badge, above the slot number.</summary>
     private StackPanel BuildSliceContent(int i)
     {
         _icons[i] = new Image { Width = IconSize, Height = IconSize, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapScalingMode(_icons[i], BitmapScalingMode.HighQuality);
-        _placeholders[i] = new Border { Width = IconSize, Height = IconSize, CornerRadius = new CornerRadius(8), Background = IconPlaceholderFill };
+        _placeholders[i] = new Border { Width = IconSize, Height = IconSize, CornerRadius = new CornerRadius(10), Background = IconPlaceholderFill };
         _moreGlyphs[i] = new TextBlock
         {
             Text = "\u22EF", // "⋯"
-            FontSize = 24,
+            FontSize = 28,
             FontWeight = FontWeights.Bold,
+            Foreground = TextWhite,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -114,6 +123,7 @@ public partial class WheelWindow : Window
         {
             FontSize = 11,
             FontWeight = FontWeights.Bold,
+            Foreground = BadgeText,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -123,45 +133,62 @@ public partial class WheelWindow : Window
             MinWidth = 18,
             CornerRadius = new CornerRadius(9),
             Padding = new Thickness(5, 0, 5, 0),
+            Background = BadgeFill,
             Child = _badgeTexts[i],
         };
-        // A Canvas never clips, so the badge can hang off the icon's top-right corner.
+        // A Canvas never clips, so the badge can hang off the icon's top-right corner (preview: right -8, top -7).
         var iconArea = new Canvas { Width = IconSize, Height = IconSize, HorizontalAlignment = HorizontalAlignment.Center };
         iconArea.Children.Add(iconBox);
         iconArea.Children.Add(_badges[i]);
-        Canvas.SetRight(_badges[i], -14);
-        Canvas.SetTop(_badges[i], -6);
+        Canvas.SetRight(_badges[i], -8);
+        Canvas.SetTop(_badges[i], -7);
 
-        _labels[i] = new TextBlock
+        // "3 / 7": the number 16 px bold white, "/ 7" 13 px semibold at 50%. An empty slot: 14 px semibold at 28%.
+        _numberMain[i] = new Run();
+        _numberRest[i] = new Run { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = NumberTotal };
+        _numbers[i] = new TextBlock
         {
-            Width = LabelWidth,
             Margin = new Thickness(0, 6, 0, 0),
-            TextAlignment = TextAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            FontSize = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            FontFamily = new FontFamily("Bahnschrift, Segoe UI"),
+            FontStretch = FontStretches.Condensed,
             FontWeight = FontWeights.SemiBold,
         };
+        _numbers[i].Inlines.Add(_numberMain[i]);
+        _numbers[i].Inlines.Add(_numberRest[i]);
 
         var content = new StackPanel { Width = LabelWidth, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         content.Children.Add(iconArea);
-        content.Children.Add(_labels[i]);
+        content.Children.Add(_numbers[i]);
         return content;
     }
 
+    private static Point PointAt(double c, double r, double deg) =>
+        new(c + r * Math.Cos(deg * Math.PI / 180), c + r * Math.Sin(deg * Math.PI / 180));
+
     private static Geometry WedgeGeometry(double c, double startDeg, double endDeg)
     {
-        static Point At(double c, double r, double deg) =>
-            new(c + r * Math.Cos(deg * Math.PI / 180), c + r * Math.Sin(deg * Math.PI / 180));
-
         var geometry = new StreamGeometry();
         using (var ctx = geometry.Open())
         {
-            ctx.BeginFigure(At(c, WheelGeometry.OuterRadius, startDeg), true, true);
-            ctx.ArcTo(At(c, WheelGeometry.OuterRadius, endDeg), new Size(WheelGeometry.OuterRadius, WheelGeometry.OuterRadius),
+            ctx.BeginFigure(PointAt(c, WheelGeometry.OuterRadius, startDeg), true, true);
+            ctx.ArcTo(PointAt(c, WheelGeometry.OuterRadius, endDeg), new Size(WheelGeometry.OuterRadius, WheelGeometry.OuterRadius),
                 0, false, SweepDirection.Clockwise, true, false);
-            ctx.LineTo(At(c, WheelGeometry.InnerRadius, endDeg), true, false);
-            ctx.ArcTo(At(c, WheelGeometry.InnerRadius, startDeg), new Size(WheelGeometry.InnerRadius, WheelGeometry.InnerRadius),
+            ctx.LineTo(PointAt(c, WheelGeometry.InnerRadius, endDeg), true, false);
+            ctx.ArcTo(PointAt(c, WheelGeometry.InnerRadius, startDeg), new Size(WheelGeometry.InnerRadius, WheelGeometry.InnerRadius),
                 0, false, SweepDirection.Counterclockwise, true, false);
+        }
+        geometry.Freeze();
+        return geometry;
+    }
+
+    private static Geometry ArcGeometry(double c, double startDeg, double endDeg)
+    {
+        var geometry = new StreamGeometry();
+        using (var ctx = geometry.Open())
+        {
+            ctx.BeginFigure(PointAt(c, ArcRadius, startDeg), false, false);
+            ctx.ArcTo(PointAt(c, ArcRadius, endDeg), new Size(ArcRadius, ArcRadius), 0, false, SweepDirection.Clockwise, true, false);
         }
         geometry.Freeze();
         return geometry;
@@ -169,33 +196,41 @@ public partial class WheelWindow : Window
 
     internal IntPtr Handle => new WindowInteropHelper(this).EnsureHandle();
 
+    /// <param name="currentApp">Slice holding the app that was in front when the wheel opened (SlotLabel.CurrentAppSlice), or -1.</param>
     /// <param name="shown">The window currently shown in the selected slice (Q/E and scroll change it), or null.</param>
     /// <param name="shownIndex">Its 0-based position among the slice's windows.</param>
     /// <param name="windowCount">How many windows the selected slice has.</param>
-    internal void Render(IReadOnlyList<Slice<AppGroup>> slices, int selected, AppWindow? shown, int shownIndex, int windowCount)
+    internal void Render(IReadOnlyList<Slice<AppGroup>> slices, int selected, int currentApp, AppWindow? shown, int shownIndex, int windowCount)
     {
+        bool anySelected = selected >= 0 && selected < slices.Count;
+        SelectedWedge.Data = anySelected ? _wedgeShapes[selected] : null;
+        bool anyArc = currentApp >= 0 && currentApp < SliceLayout.SliceCount;
+        CurrentArc.Data = anyArc ? _arcShapes[currentApp] : null;
+        CurrentArc.Visibility = anyArc ? Visibility.Visible : Visibility.Collapsed;
+
         for (int i = 0; i < SliceLayout.SliceCount; i++)
         {
             bool hasSlice = i < slices.Count;
-            bool isSelected = hasSlice && i == selected;
-            _wedges[i].Fill = isSelected ? WedgeSelectedFill : WedgeFill;
-
             var content = _contents[i];
             content.Visibility = hasSlice ? Visibility.Visible : Visibility.Collapsed;
             if (!hasSlice) continue;
 
             var slice = slices[i];
-            var textBrush = isSelected ? TextSelected : TextNormal;
-            _labels[i].Foreground = textBrush;
-            _moreGlyphs[i].Foreground = textBrush;
-            _badges[i].Background = isSelected ? BadgeSelectedFill : BadgeFill;
-            _badgeTexts[i].Foreground = isSelected ? BadgeSelectedText : BadgeText;
+            bool filled = slice.Apps.Count > 0 || slice.FadedPinKey is not null;
+
+            // Slot number: "3 / 7" (number bold, "/ 7" lighter), or a faint bare number for an empty slot.
+            string text = SlotLabel.Text(slices, i);
+            int space = text.IndexOf(' ');
+            _numberMain[i].Text = space < 0 ? text : text[..space];
+            _numberRest[i].Text = space < 0 ? "" : text[space..];
+            _numberMain[i].FontSize = filled ? 16 : 14;
+            _numberMain[i].FontWeight = filled ? FontWeights.Bold : FontWeights.SemiBold;
+            _numberMain[i].Foreground = filled ? TextWhite : NumberFaint;
 
             if (slice.Apps.Count == 0)
             {
                 // Empty slice (nothing) or a pinned app that isn't running (its icon at ~35%, no badge).
                 var faded = slice.FadedPinKey is null ? null : AppIcons.For(slice.FadedPinKey);
-                _labels[i].Text = "";
                 _icons[i].Source = faded;
                 _icons[i].Opacity = 0.35;
                 _icons[i].Visibility = faded is null ? Visibility.Collapsed : Visibility.Visible;
@@ -204,13 +239,15 @@ public partial class WheelWindow : Window
                 _placeholders[i].Visibility = slice.FadedPinKey is not null && faded is null ? Visibility.Visible : Visibility.Collapsed;
                 _moreGlyphs[i].Visibility = Visibility.Collapsed;
                 _badges[i].Visibility = Visibility.Collapsed;
+                // The number of a faded pin fades with its icon, as in the preview; an empty slot's number is already faint.
+                _numbers[i].Opacity = slice.FadedPinKey is null ? 1 : 0.35;
             }
             else
             {
                 var app = slice.Apps[0];
-                _labels[i].Text = slice.IsMore ? "More" : app.Name;
+                _numbers[i].Opacity = 1;
 
-                // Icons keep their own colours on the teal slice; only text and the More glyph follow the slice.
+                // Icons keep their own colours on the selected slice too.
                 var icon = slice.IsMore ? null : AppIcons.For(app.Windows[0].ExePath);
                 _icons[i].Source = icon;
                 _icons[i].Opacity = 1;
@@ -230,13 +267,13 @@ public partial class WheelWindow : Window
         RenderCentre(shown, shownIndex, windowCount);
     }
 
-    /// <summary>Centre preview: app name, thumbnail box, title, "‹ n / m ›", stacked and centred in the disc.</summary>
+    /// <summary>Centre preview: app name, title, thumbnail box, "‹ n / m ›", stacked and centred in the disc.</summary>
     private void RenderCentre(AppWindow? shown, int shownIndex, int windowCount)
     {
         var hasShown = shown is null ? Visibility.Collapsed : Visibility.Visible;
         // The shown window's own app, so the More slice names the real app instead of "More".
-        // shortcut: no letter-spacing (WPF TextBlock has none; 0.06em is under 1 px at 11 px); upgrade = draw with FormattedText/Glyphs if the owner wants it visible.
-        CentreName.Text = shown?.AppName.ToUpperInvariant() ?? "";
+        // shortcut: no letter-spacing (the preview has 0.3 px on the name, 1 px on "‹ n / m ›"; WPF TextBlock has none); upgrade = draw with FormattedText/Glyphs if the owner wants it visible.
+        CentreName.Text = shown?.AppName ?? "";
         CentreName.Visibility = hasShown;
         ThumbBox.Visibility = hasShown;
         CentreTitle.Text = shown?.Title ?? "Aim at an app";
@@ -251,7 +288,8 @@ public partial class WheelWindow : Window
         Canvas.SetLeft(CentreStack, c - CentreStack.Width / 2);
         Canvas.SetTop(CentreStack, top);
         _thumbBoxLeftDip = c - ThumbBoxWidth / 2;
-        _thumbBoxTopDip = top + (shown is null ? 0 : CentreName.DesiredSize.Height) + ThumbBox.Margin.Top;
+        // Name, then title (its DesiredSize includes its 8 px top margin), then the box's own 8 px top margin.
+        _thumbBoxTopDip = top + (shown is null ? 0 : CentreName.DesiredSize.Height) + CentreTitle.DesiredSize.Height + ThumbBox.Margin.Top;
 
         _shownHandle = shown?.Handle ?? IntPtr.Zero;
         if (IsVisible) UpdateThumbnail();

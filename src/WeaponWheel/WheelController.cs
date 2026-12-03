@@ -26,6 +26,7 @@ internal sealed class WheelController : IDisposable
     // Per slice, its windows in order (a More slice: all windows of all its apps, flattened).
     private List<IReadOnlyList<AppWindow>> _sliceWindows = new();
     private WheelSelection? _selection;
+    private string? _frontKey; // pin key of the app in front when the wheel opened (groups[0]), for the current-app arc (#18)
     private static readonly string PinFile = System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WeaponWheel", "pins.json");
     // shortcut: reported to trace only; upgrade = tray balloon once the tray ticket (#17) lands
@@ -186,6 +187,7 @@ internal sealed class WheelController : IDisposable
             case GestureCommand.OpenWheel:
                 var groups = WindowList.GroupByApp(WindowList.Snapshot(_wheel.Handle));
                 _groups = groups;
+                _frontKey = groups.Count > 0 ? PinKey(groups[0]) : null;
                 ArrangeSlices();
                 // Like normal Alt+Tab: start on the previous app, wherever pins put its slice (ADR 0003).
                 int start = groups.Count > 1 ? SliceLayout.SliceOf(_slices, groups[1]) : 0;
@@ -365,7 +367,7 @@ internal sealed class WheelController : IDisposable
         var shown = ShownWindow();
         int index = shown is null ? 0 : _selection!.Window;
         int count = shown is null ? 0 : _sliceWindows[_selection!.Slice].Count;
-        _wheel.Render(_slices, _selection?.Slice ?? -1, shown, index, count);
+        _wheel.Render(_slices, _selection?.Slice ?? -1, SlotLabel.CurrentAppSlice(_slices, PinKey, _frontKey), shown, index, count);
     }
 
     // Runs inside the mouse hook once a right- or middle-button up it was waiting for is swallowed.
