@@ -31,7 +31,7 @@ internal static class Native
 
     // Mouse hook (only installed while the wheel is open)
     public const int WH_MOUSE_LL = 14;
-    public const int WM_MOUSEWHEEL = 0x020A;
+    public const int WM_MOUSEWHEEL = 0x020A, WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct MSLLHOOKSTRUCT { public POINT pt; public uint mouseData, flags, time; public IntPtr dwExtraInfo; }

@@ -1,6 +1,6 @@
 namespace WeaponWheel.Core;
 
-public enum GestureCommand { None, OpenWheel, StepNext, StepPrevious, JumpToLast, SwitchToSelected, Cancel, CycleNext, CyclePrevious }
+public enum GestureCommand { None, OpenWheel, StepNext, StepPrevious, JumpToLast, SwitchToSelected, Cancel, CycleNext, CyclePrevious, TogglePin }
 
 /// <summary>Turns Alt / Tab / Esc key events into wheel commands. Pure logic: no Windows calls,
 /// so it can be tested without a keyboard. Times are in milliseconds.</summary>
@@ -81,4 +81,7 @@ public sealed class AltTabGesture
         }
         return GestureCommand.None;
     }
+
+    /// <summary>Right-click a slice: pin or unpin it, only while open (#14).</summary>
+    public GestureCommand RightClick() => _state == State.Open ? GestureCommand.TogglePin : GestureCommand.None;
 }

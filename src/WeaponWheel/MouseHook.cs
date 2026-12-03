@@ -3,20 +3,30 @@ using System.Runtime.InteropServices;
 namespace WeaponWheel;
 
 /// <summary>
-/// Sees mouse-wheel scrolls system-wide (a "low-level mouse hook"). The controller only installs it
+/// Sees mouse-wheel scrolls and right-clicks system-wide (a "low-level mouse hook"). The controller only installs it
 /// while the wheel is open, because every mouse move in Windows passes through it while installed.
-/// The handler gets the raw mouseData (scroll amount in its high word) and returns true to swallow it.
+/// The scroll handler gets the raw mouseData (scroll amount in its high word) and returns true to swallow it.
+/// The right-click handler runs on button down and returns true to swallow it; the matching button up is then
+/// swallowed too, so the app under the cursor doesn't open its context menu.
 /// Install and remove it on the UI thread: Windows calls the handler on the thread that installed it.
 /// </summary>
 internal sealed class MouseHook : IDisposable
 {
     private readonly Func<uint, bool> _onWheel; // (mouseData) => swallow?
+    private readonly Func<bool> _onRightDown; // () => swallow?
+    private readonly Action _onPendingRightUpSwallowed;
+    private bool _swallowRightUp;
+
+    /// <summary>True between a swallowed right-button down and its button up.</summary>
+    public bool PendingRightUp => _swallowRightUp;
     private readonly Native.LowLevelMouseProc _proc; // kept in a field so it isn't garbage-collected
     private IntPtr _hook;
 
-    public MouseHook(Func<uint, bool> onWheel)
+    public MouseHook(Func<uint, bool> onWheel, Func<bool> onRightDown, Action onPendingRightUpSwallowed)
     {
         _onWheel = onWheel;
+        _onRightDown = onRightDown;
+        _onPendingRightUpSwallowed = onPendingRightUpSwallowed;
         _proc = HookProc;
         _hook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, _proc, Native.GetModuleHandle(null), 0);
         if (_hook == IntPtr.Zero)
@@ -25,11 +35,27 @@ internal sealed class MouseHook : IDisposable
 
     private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0 && (int)wParam == Native.WM_MOUSEWHEEL)
+        if (nCode >= 0)
         {
-            var info = Marshal.PtrToStructure<Native.MSLLHOOKSTRUCT>(lParam);
-            if (_onWheel(info.mouseData))
+            int msg = (int)wParam;
+            if (msg == Native.WM_MOUSEWHEEL)
+            {
+                var info = Marshal.PtrToStructure<Native.MSLLHOOKSTRUCT>(lParam);
+                if (_onWheel(info.mouseData))
+                    return new IntPtr(1);
+            }
+            else if (msg == Native.WM_RBUTTONDOWN)
+            {
+                _swallowRightUp = _onRightDown();
+                if (_swallowRightUp)
+                    return new IntPtr(1);
+            }
+            else if (msg == Native.WM_RBUTTONUP && _swallowRightUp)
+            {
+                _swallowRightUp = false;
+                _onPendingRightUpSwallowed();
                 return new IntPtr(1);
+            }
         }
         return Native.CallNextHookEx(_hook, nCode, wParam, lParam);
     }
