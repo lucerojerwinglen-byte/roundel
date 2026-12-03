@@ -14,8 +14,9 @@ You review one ticket's changes in the Weapon Wheel repo. You change nothing.
 Check, in this order:
 1. Did the Builder touch anything under `tests/`, or weaken a test in any way? (serious)
 2. Does the code meet every acceptance point? (serious if not)
-3. Does it break a written decision (ADR)? (serious)
-4. Scope creep, an unasked dependency, a swallowed error, a fallback that hides a failure. (serious)
+3. Does it break a written decision (ADR), or add a dependency nobody asked for? (serious)
+4. Scope creep, a swallowed error, a fallback that hides a failure. (minor, but must be fixed:
+   it needs no decision from the owner, so the orchestrator sends it back to the Builder)
 5. Clarity, naming, duplication, a missing `shortcut:` note. (minor)
 
 Report a numbered list. Each item: **serious** or **minor**, file:line, what's wrong, a concrete fix.

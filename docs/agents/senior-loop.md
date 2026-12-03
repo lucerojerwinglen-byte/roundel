@@ -57,8 +57,9 @@ another, with helper subagents doing the steps. Who does what, and the four stop
 - The branch is `phase-<n>-<slug>`, one per phase; the PR closes every ticket in it.
 - The owner approves at the phase stops instead of after every ticket. A serious problem
   still stops work at once.
-- Git: commit, push and PR only when the owner says so, which overrides the "allowed without
-  asking" list below for phase work.
+- Git: approving stop 2 allows one local commit per ticket after its review. Push, PR and
+  merge only when the owner says so, which overrides the "allowed without asking" list below
+  for phase work.
 
 "Solo mode" runs a single ticket the old way, under the rest of this file.
 
