@@ -1,6 +1,6 @@
 # 0006 — Orchestrator workflow: main session leads six helper subagents, work runs in phases
 
-- Status: active (pilot: step 4, then a retro before step 5)
+- Status: active, amended 2026-12-04 (pilot retro; see the end)
 - Date: 2026-12-03
 
 ## Context
@@ -59,3 +59,12 @@ through Bash.
 - Rejected: an orchestrator subagent (can't pause for stops); a separate playbook replacing the
   senior loop (one-file rollback is lost); running a phase's tickets in parallel (most tickets
   touch the wheel window and would clash).
+
+## Amendment (2026-12-04, Phase 4 retro)
+
+- **Commits:** approving stop 2 also allows one local commit per ticket after its review.
+  Push, PR and merge still wait for the owner. Tickets in a phase often share files, so
+  committing between them keeps each ticket's diff readable.
+- **Serious means "needs the owner's decision":** a test weakened, an ADR broken, an unasked
+  dependency, the ticket not met. A swallowed error or scope creep is fixed by the Builder
+  without stopping and listed at stop 3.
