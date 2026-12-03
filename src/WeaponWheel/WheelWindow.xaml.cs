@@ -23,6 +23,14 @@ public partial class WheelWindow : Window
     private static readonly Brush BadgeSelectedFill = Brushes.White;
     private static readonly Brush BadgeSelectedText = Frozen("#0D9488");
     private const double IconSize = 32;
+    private const double ThumbBoxWidth = 150, ThumbBoxHeight = 94, ThumbBoxBorder = 1;
+
+    private LiveThumbnail? _thumbnail;
+    private IntPtr _shownHandle;           // window shown in the centre preview, or zero
+    private double _thumbBoxLeftDip, _thumbBoxTopDip; // the box's top-left inside the wheel, in DIP
+    private bool _placed;                  // ShowCentredOn has run at least once
+    private int _leftPx, _topPx;           // wheel's top-left on screen, physical pixels
+    private double _scale = 1;             // monitor DPI / 96 used for the wheel
 
     private readonly Path[] _wedges = new Path[8];
     private readonly StackPanel[] _contents = new StackPanel[8];
@@ -52,7 +60,11 @@ public partial class WheelWindow : Window
             long ex = Native.GetWindowLongPtr(hwnd, Native.GWL_EXSTYLE).ToInt64();
             Native.SetWindowLongPtr(hwnd, Native.GWL_EXSTYLE,
                 new IntPtr(ex | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW));
+            _thumbnail = new LiveThumbnail(hwnd);
         };
+        // The live thumbnail goes when the wheel closes, and is freed while both windows still exist.
+        IsVisibleChanged += (_, _) => { if (!IsVisible) _thumbnail?.Hide(); };
+        Closing += (_, _) => _thumbnail?.Dispose();
     }
 
     /// <summary>Builds the 8 wedges and their labels once; Render only changes fills and text.</summary>
@@ -157,8 +169,10 @@ public partial class WheelWindow : Window
 
     internal IntPtr Handle => new WindowInteropHelper(this).EnsureHandle();
 
-    /// <param name="centreTitle">Title of the window currently shown in the selected slice (Q/E and scroll change it), or null.</param>
-    internal void Render(IReadOnlyList<Slice<AppGroup>> slices, int selected, string? centreTitle)
+    /// <param name="shown">The window currently shown in the selected slice (Q/E and scroll change it), or null.</param>
+    /// <param name="shownIndex">Its 0-based position among the slice's windows.</param>
+    /// <param name="windowCount">How many windows the selected slice has.</param>
+    internal void Render(IReadOnlyList<Slice<AppGroup>> slices, int selected, AppWindow? shown, int shownIndex, int windowCount)
     {
         for (int i = 0; i < SliceLayout.SliceCount; i++)
         {
@@ -193,7 +207,49 @@ public partial class WheelWindow : Window
             content.Measure(new Size(LabelWidth, double.PositiveInfinity));
             Canvas.SetTop(content, _contentCentreY[i] - content.DesiredSize.Height / 2);
         }
-        CenterText.Text = centreTitle ?? "Aim at an app";
+        RenderCentre(shown, shownIndex, windowCount);
+    }
+
+    /// <summary>Centre preview: app name, thumbnail box, title, "‹ n / m ›", stacked and centred in the disc.</summary>
+    private void RenderCentre(AppWindow? shown, int shownIndex, int windowCount)
+    {
+        var hasShown = shown is null ? Visibility.Collapsed : Visibility.Visible;
+        // The shown window's own app, so the More slice names the real app instead of "More".
+        // shortcut: no letter-spacing (WPF TextBlock has none; 0.06em is under 1 px at 11 px); upgrade = draw with FormattedText/Glyphs if the owner wants it visible.
+        CentreName.Text = shown?.AppName.ToUpperInvariant() ?? "";
+        CentreName.Visibility = hasShown;
+        ThumbBox.Visibility = hasShown;
+        CentreTitle.Text = shown?.Title ?? "Aim at an app";
+        string position = shown is null ? "" : WindowPosition.Text(shownIndex, windowCount);
+        CentrePosition.Text = position;
+        CentrePosition.Visibility = position.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        // Place the stack ourselves so the thumbnail box's position is known right now, without a layout pass.
+        CentreStack.Measure(new Size(CentreStack.Width, double.PositiveInfinity));
+        double c = SizeDip / 2;
+        double top = c - CentreStack.DesiredSize.Height / 2;
+        Canvas.SetLeft(CentreStack, c - CentreStack.Width / 2);
+        Canvas.SetTop(CentreStack, top);
+        _thumbBoxLeftDip = c - ThumbBoxWidth / 2;
+        _thumbBoxTopDip = top + (shown is null ? 0 : CentreName.DesiredSize.Height) + ThumbBox.Margin.Top;
+
+        _shownHandle = shown?.Handle ?? IntPtr.Zero;
+        if (IsVisible) UpdateThumbnail();
+    }
+
+    /// <summary>Puts the live thumbnail over the box's inside (within its 1 px border), in physical screen pixels.</summary>
+    private void UpdateThumbnail()
+    {
+        if (!_placed || _thumbnail is null) return;
+        int Px(double dip) => (int)Math.Round(dip * _scale);
+        var inner = new Native.RECT
+        {
+            Left = _leftPx + Px(_thumbBoxLeftDip + ThumbBoxBorder),
+            Top = _topPx + Px(_thumbBoxTopDip + ThumbBoxBorder),
+            Right = _leftPx + Px(_thumbBoxLeftDip + ThumbBoxWidth - ThumbBoxBorder),
+            Bottom = _topPx + Px(_thumbBoxTopDip + ThumbBoxHeight - ThumbBoxBorder),
+        };
+        _thumbnail.Show(_shownHandle, inner);
     }
 
     /// <summary>Sets the start state of the open animation (hidden, slightly small) before the window is shown.</summary>
@@ -236,6 +292,8 @@ public partial class WheelWindow : Window
         if (wasHidden) PrepareOpenAnimation();
         if (wasHidden) Show();
         Native.SetWindowPos(Handle, Native.HWND_TOPMOST, left, top, size, size, Native.SWP_NOACTIVATE);
+        (_leftPx, _topPx, _scale, _placed) = (left, top, scale, true);
+        UpdateThumbnail();
         if (wasHidden) PlayOpenAnimation();
     }
 }

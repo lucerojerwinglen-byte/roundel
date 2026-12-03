@@ -210,7 +210,13 @@ internal sealed class WheelController : IDisposable
     private AppWindow? ShownWindow() =>
         _selection is null || _sliceWindows.Count == 0 ? null : SliceWindows.Target(_sliceWindows, _selection);
 
-    private void Render() => _wheel.Render(_slices, _selection?.Slice ?? -1, ShownWindow()?.Title);
+    private void Render()
+    {
+        var shown = ShownWindow();
+        int index = shown is null ? 0 : _selection!.Window;
+        int count = shown is null ? 0 : _sliceWindows[_selection!.Slice].Count;
+        _wheel.Render(_slices, _selection?.Slice ?? -1, shown, index, count);
+    }
 
     private void Close()
     {
