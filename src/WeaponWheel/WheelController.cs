@@ -14,6 +14,7 @@ internal sealed class WheelController : IDisposable
 
     private readonly AltTabGesture _gesture = new();
     private readonly WheelWindow _wheel = new();
+    private readonly BackdropWindow _backdrop = new(); // dim + blur behind the wheel (#16)
     private readonly DispatcherTimer _timer;
     private readonly Dispatcher _ui;
     private readonly KeyboardHook _hook;
@@ -35,6 +36,10 @@ internal sealed class WheelController : IDisposable
     public WheelController()
     {
         _ui = Dispatcher.CurrentDispatcher;
+        // The backdrop owns the wheel (set before the wheel's handle exists), so the order is always
+        // backdrop < wheel < live thumbnail host. Pre-shown offscreen so opening only moves it.
+        _backdrop.Prepare();
+        new System.Windows.Interop.WindowInteropHelper(_wheel).Owner = _backdrop.Handle;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(15), DispatcherPriority.Input, OnTick, _ui);
         _hook = new KeyboardHook(OnKey);
     }
@@ -182,6 +187,7 @@ internal sealed class WheelController : IDisposable
                 Native.GetCursorPos(out _aimOrigin);
                 _lastCursor = _aimOrigin;
                 Render();
+                _backdrop.FadeInOn(_aimOrigin);
                 _wheel.ShowCentredOn(_aimOrigin);
                 _mouseHook ??= new MouseHook(OnMouseWheel, OnRightDown, OnMiddleDown, OnPendingUpSwallowed); // we're on the UI thread here
                 break;
@@ -367,6 +373,7 @@ internal sealed class WheelController : IDisposable
         if (_mouseHook?.PendingUp != true) RemoveMouseHook();
         _timer.Stop();
         _wheel.Hide();
+        _backdrop.FadeOut(); // no-op after a quick tap (never shown); the fade runs after SwitchTo, not before it
     }
 
     private void RemoveMouseHook()
@@ -394,5 +401,6 @@ internal sealed class WheelController : IDisposable
         RemoveMouseHook();
         _timer.Stop();
         _wheel.Close();
+        _backdrop.Close();
     }
 }
