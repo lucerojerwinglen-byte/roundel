@@ -4,8 +4,8 @@ using WeaponWheel.Core;
 namespace WeaponWheel;
 
 /// <summary>
-/// Glue between the keyboard hook, the gesture logic (Core) and the wheel window.
-/// The hook handler only updates state and returns quickly; anything slow
+/// Glue between the keyboard and mouse hooks, the gesture logic (Core) and the wheel window.
+/// The hook handlers only update state and return quickly; anything slow
 /// (listing windows, drawing) is queued onto the UI thread.
 /// </summary>
 internal sealed class WheelController : IDisposable
@@ -17,10 +17,13 @@ internal sealed class WheelController : IDisposable
     private readonly DispatcherTimer _timer;
     private readonly Dispatcher _ui;
     private readonly KeyboardHook _hook;
+    private MouseHook? _mouseHook; // only while the wheel is open
 
-    private bool _altDown, _swallowTabUp, _swallowEscUp;
+    private bool _altDown, _swallowTabUp, _swallowEscUp, _swallowQUp, _swallowEUp;
     private IReadOnlyList<Slice<AppGroup>> _slices = new List<Slice<AppGroup>>();
-    private int _selected = -1;
+    // Per slice, its windows in order (a More slice: all windows of all its apps, flattened).
+    private List<IReadOnlyList<AppWindow>> _sliceWindows = new();
+    private WheelSelection? _selection;
     private Native.POINT _aimOrigin, _lastCursor;
 
     public WheelController()
@@ -74,6 +77,26 @@ internal sealed class WheelController : IDisposable
             return true;
         }
 
+        if (vk is Native.VK_Q or Native.VK_E)
+        {
+            // Q/E cycle windows inside the slice, but only while the wheel is open; otherwise they type normally.
+            if (isDown && !_gesture.IsWheelOpen)
+            {
+                // A fresh press with the wheel closed: forget any up we were waiting to swallow, so it can't get stuck.
+                if (vk == Native.VK_E) _swallowEUp = false; else _swallowQUp = false;
+                return false;
+            }
+            if (isDown)
+            {
+                Queue(_gesture.Cycle(next: vk == Native.VK_E));
+                if (vk == Native.VK_E) _swallowEUp = true; else _swallowQUp = true;
+                return true;
+            }
+            if (!isDown && vk == Native.VK_E && _swallowEUp) { _swallowEUp = false; return true; }
+            if (!isDown && vk == Native.VK_Q && _swallowQUp) { _swallowQUp = false; return true; }
+            return false;
+        }
+
         if (vk == Native.VK_ESCAPE)
         {
             if (isDown && _gesture.IsActive)
@@ -92,6 +115,15 @@ internal sealed class WheelController : IDisposable
         return false;
     }
 
+    // Runs inside the mouse hook (only installed while the wheel is open): must stay fast. Returns true to swallow.
+    // shortcut: one cycle step per wheel message, whatever its size; upgrade = add up deltas to 120 per step if a touchpad or free-spinning wheel cycles too fast.
+    private bool OnMouseWheel(uint mouseData)
+    {
+        if (!_gesture.IsWheelOpen) return false;
+        Queue(_gesture.Cycle(next: ScrollWheel.IsNext(mouseData))); // scroll down = next
+        return true;
+    }
+
     private void Queue(GestureCommand cmd)
     {
         if (cmd != GestureCommand.None) _ui.BeginInvoke(() => Handle(cmd));
@@ -103,20 +135,29 @@ internal sealed class WheelController : IDisposable
         {
             case GestureCommand.OpenWheel:
                 _slices = SliceLayout.Arrange(WindowList.GroupByApp(WindowList.Snapshot(_wheel.Handle)));
+                _sliceWindows = _slices.Select(s => SliceWindows.Flatten(s.Apps, a => a.Windows)).ToList();
                 // Like normal Alt+Tab: start on the previous app (slice 0 is the one you're in).
-                _selected = _slices.Count > 1 ? 1 : 0;
+                _selection = new WheelSelection(_sliceWindows.Select(w => w.Count).ToList(), _slices.Count > 1 ? 1 : 0);
                 Native.GetCursorPos(out _aimOrigin);
                 _lastCursor = _aimOrigin;
-                _wheel.Render(_slices, _selected);
+                Render();
                 _wheel.ShowCentredOn(_aimOrigin);
+                _mouseHook ??= new MouseHook(OnMouseWheel); // we're on the UI thread here
                 break;
 
             case GestureCommand.StepNext:
             case GestureCommand.StepPrevious:
-                if (_slices.Count == 0) break;
+                if (_slices.Count == 0 || _selection is null) break;
                 int step = cmd == GestureCommand.StepNext ? 1 : -1;
-                _selected = ((_selected + step) % _slices.Count + _slices.Count) % _slices.Count;
-                _wheel.Render(_slices, _selected);
+                _selection.SelectSlice(((_selection.Slice + step) % _slices.Count + _slices.Count) % _slices.Count);
+                Render();
+                break;
+
+            case GestureCommand.CycleNext:
+            case GestureCommand.CyclePrevious:
+                if (_selection is null) break;
+                if (cmd == GestureCommand.CycleNext) _selection.NextWindow(); else _selection.PreviousWindow();
+                Render();
                 break;
 
             case GestureCommand.JumpToLast:
@@ -128,7 +169,8 @@ internal sealed class WheelController : IDisposable
 
             case GestureCommand.SwitchToSelected:
                 Close();
-                if (_selected >= 0 && _selected < _slices.Count) SwitchTo(_slices[_selected].Apps[0].Windows[0].Handle);
+                var shown = ShownWindow();
+                if (shown is not null) SwitchTo(shown.Handle);
                 break;
 
             case GestureCommand.Cancel:
@@ -154,18 +196,33 @@ internal sealed class WheelController : IDisposable
         if (cursor.X == _lastCursor.X && cursor.Y == _lastCursor.Y) return;
         _lastCursor = cursor;
 
-        int pick = SliceAim.Pick(cursor.X - _aimOrigin.X, cursor.Y - _aimOrigin.Y, _selected, SliceLayout.SliceCount, MouseDeadZonePx);
-        if (pick != _selected && pick < _slices.Count)
+        if (_selection is null) return;
+        int pick = SliceAim.Pick(cursor.X - _aimOrigin.X, cursor.Y - _aimOrigin.Y, _selection.Slice, SliceLayout.SliceCount, MouseDeadZonePx);
+        if (pick != _selection.Slice && pick < _slices.Count)
         {
-            _selected = pick;
-            _wheel.Render(_slices, _selected);
+            _selection.SelectSlice(pick);
+            Render();
         }
     }
 
+    /// <summary>The window the selection points at (slice + window inside it). Null only when there are no slices at all;
+    /// any other mismatch is a bug and throws.</summary>
+    private AppWindow? ShownWindow() =>
+        _selection is null || _sliceWindows.Count == 0 ? null : SliceWindows.Target(_sliceWindows, _selection);
+
+    private void Render() => _wheel.Render(_slices, _selection?.Slice ?? -1, ShownWindow()?.Title);
+
     private void Close()
     {
+        RemoveMouseHook();
         _timer.Stop();
         _wheel.Hide();
+    }
+
+    private void RemoveMouseHook()
+    {
+        _mouseHook?.Dispose();
+        _mouseHook = null;
     }
 
     private static void SwitchTo(IntPtr hWnd)
@@ -181,6 +238,7 @@ internal sealed class WheelController : IDisposable
     public void Dispose()
     {
         _hook.Dispose();
+        RemoveMouseHook();
         _timer.Stop();
         _wheel.Close();
     }

@@ -66,6 +66,39 @@ public class AltTabGestureTests
         Assert.Equal(GestureCommand.None, g.AltUp(atMs: 500));
     }
 
+    [Fact]
+    public void Cycle_does_nothing_when_idle()
+    {
+        var g = new AltTabGesture();
+        Assert.Equal(GestureCommand.None, g.Cycle(next: true));
+        Assert.Equal(GestureCommand.None, g.Cycle(next: false));
+    }
+
+    [Fact]
+    public void Cycle_does_nothing_while_alt_is_held_alone()
+    {
+        var g = new AltTabGesture();
+        g.AltDown();
+        Assert.Equal(GestureCommand.None, g.Cycle(next: true));
+    }
+
+    [Fact]
+    public void Cycle_does_nothing_while_pending()
+    {
+        var g = new AltTabGesture();
+        g.AltDown();
+        g.Tab(atMs: 1000, shift: false);
+        Assert.Equal(GestureCommand.None, g.Cycle(next: true));
+    }
+
+    [Fact]
+    public void Cycle_while_open_returns_CycleNext_or_CyclePrevious()
+    {
+        var g = OpenWheel();
+        Assert.Equal(GestureCommand.CycleNext, g.Cycle(next: true));
+        Assert.Equal(GestureCommand.CyclePrevious, g.Cycle(next: false));
+    }
+
     private static AltTabGesture OpenWheel()
     {
         var g = new AltTabGesture();

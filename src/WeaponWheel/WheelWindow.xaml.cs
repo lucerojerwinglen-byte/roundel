@@ -157,7 +157,8 @@ public partial class WheelWindow : Window
 
     internal IntPtr Handle => new WindowInteropHelper(this).EnsureHandle();
 
-    internal void Render(IReadOnlyList<Slice<AppGroup>> slices, int selected)
+    /// <param name="centreTitle">Title of the window currently shown in the selected slice (Q/E and scroll change it), or null.</param>
+    internal void Render(IReadOnlyList<Slice<AppGroup>> slices, int selected, string? centreTitle)
     {
         for (int i = 0; i < SliceLayout.SliceCount; i++)
         {
@@ -192,7 +193,7 @@ public partial class WheelWindow : Window
             content.Measure(new Size(LabelWidth, double.PositiveInfinity));
             Canvas.SetTop(content, _contentCentreY[i] - content.DesiredSize.Height / 2);
         }
-        CenterText.Text = selected >= 0 && selected < slices.Count ? slices[selected].Apps[0].Windows[0].Title : "Aim at an app";
+        CenterText.Text = centreTitle ?? "Aim at an app";
     }
 
     /// <summary>Sets the start state of the open animation (hidden, slightly small) before the window is shown.</summary>
