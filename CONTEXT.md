@@ -22,7 +22,15 @@ All open windows of one app, shown as one slice with a window-count badge. Code:
 _Avoid_: category
 
 **More slice**:
-The 8th slice, holding the apps that don't fit in the other 7. (Planned, not built yet.)
+With 9 or more apps open, the 8th slice holds every app after the 7 most recent. It shows "⋯"
+and a badge with its app count. Code: `SliceLayout`.
+
+**Badge**:
+The small number on a slice: its window count (hidden for 1), or on the More slice its app count. Code: `SliceBadge`.
+
+**Cycle**:
+Stepping through the windows of the selected slice with Q/E or the scroll wheel while the wheel
+is open; wraps at the ends. Code: `WheelSelection`, `AltTabGesture.Cycle`.
 
 **Gesture**:
 The Alt / Tab / Esc key sequence and what it means (quick tap, open wheel, step, switch, cancel). Code: `AltTabGesture`.
@@ -35,7 +43,9 @@ Picking a slice by mouse direction, measured from the **aim origin** (where the 
 the wheel opened). Movement inside the **dead zone** (25 px) keeps the current slice. Code: `SliceAim`.
 
 **Centre preview**:
-The middle of the wheel: a live thumbnail of the selected window, its title, and `‹ 1 / 3 ›`. (Planned; ticket #1 shows only the title.)
+The middle of the wheel: the shown window's app name, a **live thumbnail** (a DWM thumbnail in a
+small separate window over the box, `LiveThumbnail`), its title, and `‹ 1 / 3 ›` when the slice
+has more than one window. Code: `CentrePreview` (fit + position text).
 
 **Pinned app**:
 An app the user has fixed to a slice so it never moves. Unpinned apps fill the empty slices by most-recent use. (Planned.)
