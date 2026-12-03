@@ -7,26 +7,28 @@ namespace WeaponWheel;
 /// while the wheel is open, because every mouse move in Windows passes through it while installed.
 /// The scroll handler gets the raw mouseData (scroll amount in its high word) and returns true to swallow it.
 /// The right-click handler runs on button down and returns true to swallow it; the matching button up is then
-/// swallowed too, so the app under the cursor doesn't open its context menu.
+/// swallowed too, so the app under the cursor doesn't open its context menu. The middle button works the same way (#15).
 /// Install and remove it on the UI thread: Windows calls the handler on the thread that installed it.
 /// </summary>
 internal sealed class MouseHook : IDisposable
 {
     private readonly Func<uint, bool> _onWheel; // (mouseData) => swallow?
     private readonly Func<bool> _onRightDown; // () => swallow?
-    private readonly Action _onPendingRightUpSwallowed;
-    private bool _swallowRightUp;
+    private readonly Func<bool> _onMiddleDown; // () => swallow?
+    private readonly Action _onPendingUpSwallowed;
+    private bool _swallowRightUp, _swallowMiddleUp;
 
-    /// <summary>True between a swallowed right-button down and its button up.</summary>
-    public bool PendingRightUp => _swallowRightUp;
+    /// <summary>True between a swallowed right- or middle-button down and its button up.</summary>
+    public bool PendingUp => _swallowRightUp || _swallowMiddleUp;
     private readonly Native.LowLevelMouseProc _proc; // kept in a field so it isn't garbage-collected
     private IntPtr _hook;
 
-    public MouseHook(Func<uint, bool> onWheel, Func<bool> onRightDown, Action onPendingRightUpSwallowed)
+    public MouseHook(Func<uint, bool> onWheel, Func<bool> onRightDown, Func<bool> onMiddleDown, Action onPendingUpSwallowed)
     {
         _onWheel = onWheel;
         _onRightDown = onRightDown;
-        _onPendingRightUpSwallowed = onPendingRightUpSwallowed;
+        _onMiddleDown = onMiddleDown;
+        _onPendingUpSwallowed = onPendingUpSwallowed;
         _proc = HookProc;
         _hook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, _proc, Native.GetModuleHandle(null), 0);
         if (_hook == IntPtr.Zero)
@@ -53,7 +55,19 @@ internal sealed class MouseHook : IDisposable
             else if (msg == Native.WM_RBUTTONUP && _swallowRightUp)
             {
                 _swallowRightUp = false;
-                _onPendingRightUpSwallowed();
+                _onPendingUpSwallowed();
+                return new IntPtr(1);
+            }
+            else if (msg == Native.WM_MBUTTONDOWN)
+            {
+                _swallowMiddleUp = _onMiddleDown();
+                if (_swallowMiddleUp)
+                    return new IntPtr(1);
+            }
+            else if (msg == Native.WM_MBUTTONUP && _swallowMiddleUp)
+            {
+                _swallowMiddleUp = false;
+                _onPendingUpSwallowed();
                 return new IntPtr(1);
             }
         }

@@ -19,7 +19,7 @@ internal sealed class WheelController : IDisposable
     private readonly KeyboardHook _hook;
     private MouseHook? _mouseHook; // only while the wheel is open
 
-    private bool _altDown, _swallowTabUp, _swallowEscUp, _swallowQUp, _swallowEUp;
+    private bool _altDown, _swallowTabUp, _swallowEscUp, _swallowQUp, _swallowEUp, _swallowWUp;
     private IReadOnlyList<AppGroup> _groups = new List<AppGroup>(); // apps at open time, kept so a pin change can re-arrange
     private IReadOnlyList<Slice<AppGroup>> _slices = new List<Slice<AppGroup>>();
     // Per slice, its windows in order (a More slice: all windows of all its apps, flattened).
@@ -103,6 +103,21 @@ internal sealed class WheelController : IDisposable
             return false;
         }
 
+        if (vk == Native.VK_W)
+        {
+            // W closes the centre window (#15), but only while the wheel is open; otherwise it types normally.
+            if (isDown && !_gesture.IsWheelOpen) { _swallowWUp = false; return false; }
+            if (isDown)
+            {
+                // Holding W sends repeat downs: act only on the first, or one hold would close window after window.
+                if (!_swallowWUp) Queue(_gesture.CloseKey());
+                _swallowWUp = true;
+                return true;
+            }
+            if (_swallowWUp) { _swallowWUp = false; return true; }
+            return false;
+        }
+
         if (vk == Native.VK_ESCAPE)
         {
             if (isDown && _gesture.IsActive)
@@ -138,6 +153,14 @@ internal sealed class WheelController : IDisposable
         return true;
     }
 
+    // Runs inside the mouse hook: middle-click while open closes the centre window (#15). Returns true to swallow.
+    private bool OnMiddleDown()
+    {
+        if (!_gesture.IsWheelOpen) return false;
+        Queue(_gesture.CloseKey());
+        return true;
+    }
+
     private void Queue(GestureCommand cmd)
     {
         if (cmd != GestureCommand.None) _ui.BeginInvoke(() => Handle(cmd));
@@ -160,7 +183,7 @@ internal sealed class WheelController : IDisposable
                 _lastCursor = _aimOrigin;
                 Render();
                 _wheel.ShowCentredOn(_aimOrigin);
-                _mouseHook ??= new MouseHook(OnMouseWheel, OnRightDown, OnPendingRightUpSwallowed); // we're on the UI thread here
+                _mouseHook ??= new MouseHook(OnMouseWheel, OnRightDown, OnMiddleDown, OnPendingUpSwallowed); // we're on the UI thread here
                 break;
 
             case GestureCommand.StepNext:
@@ -180,6 +203,10 @@ internal sealed class WheelController : IDisposable
 
             case GestureCommand.TogglePin:
                 TogglePin();
+                break;
+
+            case GestureCommand.CloseWindow:
+                CloseShownWindow();
                 break;
 
             case GestureCommand.JumpToLast:
@@ -246,6 +273,48 @@ internal sealed class WheelController : IDisposable
         Render();
     }
 
+    // W or middle-click: ask the shown window to close, like clicking its X, and drop it from the wheel at once (#15, ADR 0003).
+    // The wheel stays open. If that was the app's last window the app leaves the wheel (a pinned app becomes a faded slot).
+    private void CloseShownWindow()
+    {
+        var shown = ShownWindow();
+        if (shown is null || _selection is null) return; // empty or faded slice: nothing to close
+
+        // Posted, not sent: we never wait on the app, so it can still show its "Save changes?" prompt.
+        if (!Native.PostMessage(shown.Handle, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero))
+        {
+            // Likely cause: we run unelevated (ADR 0004), and Windows (UIPI) blocks posting to admin windows such as
+            // Task Manager or an admin terminal. The window stays in the wheel, since it didn't close.
+            // shortcut: reported to trace only; upgrade = tray balloon once #17 lands
+            System.Diagnostics.Trace.WriteLine($"WeaponWheel: could not ask the window to close (error {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}).");
+            return;
+        }
+
+        // shortcut: the window leaves the wheel as soon as it's asked to close, even if its app then cancels (e.g. Cancel on the save prompt);
+        // upgrade = re-check with IsWindow after a short delay if that confuses in use. It's back on the next open either way.
+        _groups = _groups
+            .Select(g => g.Windows.Contains(shown) ? g with { Windows = g.Windows.Where(w => w != shown).ToList() } : g)
+            .Where(g => g.Windows.Count > 0)
+            .ToList();
+
+        int slice = _selection.Slice;
+        _selection.WindowClosed(); // keeps the index, so the next window slides in (wraps after the last)
+        int window = _selection.Window;
+
+        // Re-arrange from the updated apps: a closed app's slice empties or turns faded (pinned), and later apps move up.
+        ArrangeSlices();
+        if (_sliceWindows[slice].Count == 0)
+        {
+            // Nothing left here: go to the first slice with windows, as opening does.
+            slice = Math.Max(0, _sliceWindows.FindIndex(w => w.Count > 0));
+            window = 0;
+        }
+        if (window >= _sliceWindows[slice].Count) window = 0; // a More slice that turned into a single app
+        _selection = new WheelSelection(_sliceWindows.Select(w => w.Count).ToList(), slice);
+        for (int i = 0; i < window; i++) _selection.NextWindow();
+        Render();
+    }
+
     // Every 15 ms while active: open the wheel once Alt+Tab has been held long enough, and follow the mouse.
     private void OnTick(object? sender, EventArgs e)
     {
@@ -285,16 +354,17 @@ internal sealed class WheelController : IDisposable
         _wheel.Render(_slices, _selection?.Slice ?? -1, shown, index, count);
     }
 
-    // Runs inside the mouse hook once the right-button up it was waiting for is swallowed.
-    // Close() kept the hook alive for it; remove it now, unless the wheel reopened meanwhile (then it's reused).
-    private void OnPendingRightUpSwallowed() =>
-        _ui.BeginInvoke(() => { if (!_gesture.IsWheelOpen) RemoveMouseHook(); });
+    // Runs inside the mouse hook once a right- or middle-button up it was waiting for is swallowed.
+    // Close() kept the hook alive for it; remove it now, unless the wheel reopened meanwhile (then it's reused)
+    // or the other button's up is still pending.
+    private void OnPendingUpSwallowed() =>
+        _ui.BeginInvoke(() => { if (!_gesture.IsWheelOpen && _mouseHook?.PendingUp != true) RemoveMouseHook(); });
 
     private void Close()
     {
-        // Alt released while the right button is still down: keep the hook so it swallows that button up,
-        // or the app under the cursor would open its context menu. OnPendingRightUpSwallowed removes it after.
-        if (_mouseHook?.PendingRightUp != true) RemoveMouseHook();
+        // Alt released while the right or middle button is still down: keep the hook so it swallows that button up,
+        // or the app under the cursor would react to it (context menu, middle-click). OnPendingUpSwallowed removes it after.
+        if (_mouseHook?.PendingUp != true) RemoveMouseHook();
         _timer.Stop();
         _wheel.Hide();
     }
