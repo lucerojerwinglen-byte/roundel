@@ -50,10 +50,16 @@ Code: `BackdropFade`, `BackdropWindow`.
 **Centre preview**:
 The middle of the wheel: the shown window's app name, a **live thumbnail** (a DWM thumbnail in a
 small separate window over the box, `LiveThumbnail`), its title, and `‹ 1 / 3 ›` when the slice
-has more than one window. Code: `CentrePreview` (fit + position text).
+has more than one window. When the aimed slice is a pinned app that isn't running, the centre shows its name
+and "Not running" (no thumbnail); with nothing aimed it says "Aim at an app". Code: `CentrePreview` (fit + position text), `CentreText`.
 
 **Pinned app**:
 An app the user has fixed to a slice (right-click while the wheel is open) so it never moves. Unpinned apps
 fill the empty slices by most-recent use. A pinned app that isn't running keeps its slice as a faded icon.
 Slice 7 (the More slice) can't be pinned. A pinned slice shows a pin in its icon's corner; pinning or unpinning flashes "PINNED TO SLOT n" / "UNPINNED"
 in the centre. Saved in `%AppData%\WeaponWheel\pins.json`. Code: `PinBoard`, `PinStore`, `PinMark`.
+
+**Failure notice**:
+A tray balloon that tells the user about a failure that used to go only to the trace log: the pin file couldn't be saved,
+or a window refused the close request (usually an admin window, ADR 0004). Shown once per kind per session.
+A broken pin file at start-up is still log-only (the tray doesn't exist yet). Code: `FailureNotices`.
