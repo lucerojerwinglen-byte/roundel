@@ -10,27 +10,38 @@ public class AltTabGestureTests
         var g = new AltTabGesture();
         g.AltDown();
         Assert.Equal(GestureCommand.None, g.Tab(atMs: 1000, shift: false));
-        Assert.Equal(GestureCommand.None, g.Tick(atMs: 1100));
-        Assert.Equal(GestureCommand.JumpToLast, g.AltUp(atMs: 1120));
+        Assert.Equal(GestureCommand.None, g.Tick(atMs: 1090));
+        Assert.Equal(GestureCommand.JumpToLast, g.AltUp(atMs: 1095));
     }
 
     [Fact]
-    public void Holding_past_150ms_opens_the_wheel()
+    public void Holding_for_100ms_opens_the_wheel()
     {
         var g = new AltTabGesture();
         g.AltDown();
         g.Tab(atMs: 1000, shift: false);
-        Assert.Equal(GestureCommand.OpenWheel, g.Tick(atMs: 1150));
+        Assert.Equal(GestureCommand.OpenWheel, g.Tick(atMs: 1100));
         Assert.True(g.IsWheelOpen);
     }
 
     [Fact]
-    public void Second_tab_before_150ms_opens_the_wheel_straight_away()
+    public void The_hold_is_100ms_not_a_hair_less()
+    {
+        Assert.Equal(100, AltTabGesture.HoldToOpenMs);
+        var g = new AltTabGesture();
+        g.AltDown();
+        g.Tab(atMs: 1000, shift: false);
+        Assert.Equal(GestureCommand.None, g.Tick(atMs: 1099));
+        Assert.False(g.IsWheelOpen);
+    }
+
+    [Fact]
+    public void Second_tab_before_the_hold_ends_opens_the_wheel_straight_away()
     {
         var g = new AltTabGesture();
         g.AltDown();
         g.Tab(atMs: 1000, shift: false);
-        Assert.Equal(GestureCommand.OpenWheel, g.Tab(atMs: 1060, shift: false));
+        Assert.Equal(GestureCommand.OpenWheel, g.Tab(atMs: 1050, shift: false));
     }
 
     [Fact]

@@ -5,13 +5,13 @@ public enum GestureCommand { None, OpenWheel, StepNext, StepPrevious, JumpToLast
 /// <summary>Turns Alt / Tab / Esc key events into wheel commands. Pure logic: no Windows calls,
 /// so it can be tested without a keyboard. Times are in milliseconds.</summary>
 /// <remarks>
-/// Idle → (Alt down) → AltHeld → (Tab) → Pending → (150 ms pass, or a 2nd Tab) → Open.
+/// Idle → (Alt down) → AltHeld → (Tab) → Pending → (100 ms pass, or a 2nd Tab) → Open.
 /// Releasing Alt while Pending is a "quick tap" (jump to last window);
 /// releasing while Open switches to whatever is selected.
 /// </remarks>
 public sealed class AltTabGesture
 {
-    public const long HoldToOpenMs = 150;
+    public const long HoldToOpenMs = 100;
 
     private enum State { Idle, AltHeld, Pending, Open }
 
