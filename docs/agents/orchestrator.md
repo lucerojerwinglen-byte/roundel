@@ -84,7 +84,8 @@ This is the owner's highest-leverage look, so make it easy to read. Then:
 
 Run the chosen builder. Then, yourself:
 1. Run `git diff --name-only`. Anything outside that builder's folders gets undone and reported.
-2. Run the build and the tests from the stack card. Paste what actually ran.
+2. Run the build and the tests from the stack card. Paste what actually ran. Never use the
+   builder's own pass/fail counts instead; builders have misreported them.
 3. Run `reviewer` in **diff review** mode on that ticket's diff. Ask for a security pass if the
    ticket touches login, user data, payments, uploads or secrets.
 4. Act on the findings:
