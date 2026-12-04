@@ -18,3 +18,13 @@ jobs:
           dotnet-version: 8.0.x
       - name: Test
         run: dotnet test
+      - name: Publish self-contained (#47)
+        run: dotnet publish src/WeaponWheel/WeaponWheel.csproj -p:PublishProfile=win-x64
+      - name: Check the publish folder has Roundel and its own .NET runtime (#47)
+        shell: pwsh
+        run: |
+          foreach ($f in 'publish/Roundel.exe', 'publish/hostfxr.dll', 'publish/coreclr.dll') {
+            if (-not (Test-Path $f)) { Write-Error "missing $f"; exit 1 }
+          }
+          $mb = [math]::Round((Get-ChildItem publish -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+          "publish/ is $mb MB"

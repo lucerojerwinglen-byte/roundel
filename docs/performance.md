@@ -35,3 +35,18 @@ of slow opens (#42: 2 of 30 opens had a collection, each paused under 4 ms).
 - The idle figure is higher than before the startup warm-up (#36, about 116 MB in Debug): the warm-up keeps WPF's
   drawing caches. That is the price of a fast first open.
 - Not measured: battery drain, and behaviour with many monitors or very many windows.
+
+## Download size (#47)
+
+Self-contained publish (`dotnet publish src/WeaponWheel/WeaponWheel.csproj -p:PublishProfile=win-x64`,
+Release, win-x64, folder, not trimmed), measured 2026-12-04:
+
+| | Size | Files |
+|---|---|---|
+| `publish/` folder (what gets installed) | 160 MB (162 MB on disk) | 466 |
+| of which: 13 framework language folders (`de/`, `ja/`, …) | 16 MB | |
+| Installer `RoundelSetup-1.0.0.exe` (compressed) | TODO (#48) | 1 |
+
+- Above ADR 0007's 70-150 MB guess. The biggest parts are WPF and WinForms themselves
+  (PresentationFramework 16 MB, System.Windows.Forms 13 MB, the .NET core library 13 MB).
+- Trimming would shrink it but is not supported for WPF.
