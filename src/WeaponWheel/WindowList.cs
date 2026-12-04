@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using WeaponWheel.Core;
 
 namespace WeaponWheel;
 
@@ -98,8 +99,7 @@ internal static class WindowList
         try
         {
             using var p = Process.GetProcessById((int)pid);
-            var name = p.ProcessName;
-            return name.Length == 0 ? "?" : char.ToUpperInvariant(name[0]) + name[1..];
+            return CentreText.AppNameFromProcessName(p.ProcessName);
         }
         catch
         {

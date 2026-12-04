@@ -52,6 +52,17 @@ public class CentreTextTests
     }
 
     [Fact]
+    public void AppNameFromProcessName_capitalises_a_bare_name_and_matches_the_path_rule()
+    {
+        Assert.Equal("Spotify", CentreText.AppNameFromProcessName("spotify"));
+        Assert.Equal("?", CentreText.AppNameFromProcessName(""));
+        // One rule: a running app (process name) and its closed pin (path) show the same name.
+        Assert.Equal(
+            CentreText.AppNameFromPath(@"C:\Apps\spotify.exe"),
+            CentreText.AppNameFromProcessName("spotify"));
+    }
+
+    [Fact]
     public void An_empty_faded_pin_key_shows_a_question_mark_and_Not_running()
     {
         var text = CentreText.For(null, null, "");
