@@ -23,15 +23,31 @@ public partial class App : Application
         menu.Items.Add(_pauseItem);
         menu.Items.Add(quitItem);
 
-        // shortcut: stock Windows app icon; upgrade = a real Weapon Wheel icon file once there is one.
         _tray = new System.Windows.Forms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Application,
+            Icon = LoadTrayIcon(),
             Text = "Weapon Wheel",
             ContextMenuStrip = menu,
             Visible = true,
         };
         _controller.Notice = text => _tray?.ShowBalloonTip(5000, "Weapon Wheel", text, System.Windows.Forms.ToolTipIcon.Warning);
+    }
+
+    /// <summary>The Roundel icon (#30), at the size the tray wants (16 px at 100% scaling).
+    /// If the embedded file can't be read, fall back to the stock Windows icon rather than no tray at all.</summary>
+    private static System.Drawing.Icon LoadTrayIcon()
+    {
+        try
+        {
+            using var stream = typeof(App).Assembly.GetManifestResourceStream("roundel.ico");
+            if (stream is not null)
+                return new System.Drawing.Icon(stream, System.Windows.Forms.SystemInformation.SmallIconSize);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"WeaponWheel: tray icon failed to load: {ex.Message}");
+        }
+        return System.Drawing.SystemIcons.Application;
     }
 
     private void TogglePause()

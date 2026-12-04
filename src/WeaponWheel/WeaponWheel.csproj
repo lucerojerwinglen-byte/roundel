@@ -20,6 +20,12 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms> <!-- only for NotifyIcon (#17); SDK framework reference, not a package -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\roundel.ico</ApplicationIcon> <!-- the exe's icon in Explorer, taskbar, installer (#30) -->
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Also embedded, so the tray can pick the 16 px frame at run time -->
+    <EmbeddedResource Include="Assets\roundel.ico" LogicalName="roundel.ico" />
+  </ItemGroup>
 
 </Project>
