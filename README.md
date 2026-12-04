@@ -33,3 +33,7 @@ and writes only your pinned-app list. Details and the honest caveats are in [doc
 - Some antivirus tools distrust anything that reads keys and may flag it.
 
 Speed and resource numbers: [docs/performance.md](docs/performance.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
