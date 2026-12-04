@@ -264,10 +264,8 @@ public partial class WheelWindow : Window
 
         for (int i = 0; i < SliceLayout.SliceCount; i++)
         {
-            bool hasSlice = i < slices.Count;
             var content = _contents[i];
-            content.Visibility = hasSlice ? Visibility.Visible : Visibility.Collapsed;
-            if (!hasSlice) continue;
+            content.Visibility = Visibility.Visible;
 
             var slice = slices[i];
             bool filled = slice.Apps.Count > 0 || slice.FadedPinKey is not null;
@@ -325,7 +323,8 @@ public partial class WheelWindow : Window
             Canvas.SetTop(content, _contentCentreY[i] - content.DesiredSize.Height / 2);
         }
         if (aimChanged) AimWedge(aim, animate);
-        RenderCentre(shown, shownIndex, windowCount, pinMessage);
+        string? fadedKey = shown is null && anySelected ? slices[selected].FadedPinKey : null;
+        RenderCentre(shown, fadedKey, shownIndex, windowCount, pinMessage);
     }
 
     /// <summary>Moves a slice's content to (or back from) its popped position and sizes its icon (#22).</summary>
@@ -364,18 +363,20 @@ public partial class WheelWindow : Window
     }
 
     /// <summary>Centre preview: app name, title, thumbnail box, "‹ n / m ›", stacked and centred in the disc.</summary>
-    private void RenderCentre(AppWindow? shown, int shownIndex, int windowCount, string? pinMessage)
+    private void RenderCentre(AppWindow? shown, string? fadedPinKey, int shownIndex, int windowCount, string? pinMessage)
     {
         bool hasPill = !string.IsNullOrEmpty(pinMessage);
         PinText.Text = pinMessage ?? "";
         PinPill.Visibility = hasPill ? Visibility.Visible : Visibility.Collapsed;
         var hasShown = shown is null ? Visibility.Collapsed : Visibility.Visible;
+        bool showName = shown is not null || fadedPinKey is not null; // a faded pin names its app but has no thumbnail
         // The shown window's own app, so the More slice names the real app instead of "More".
         // shortcut: no letter-spacing (the preview has 0.3 px on the name, 1 px on "‹ n / m ›"; WPF TextBlock has none); upgrade = draw with FormattedText/Glyphs if the owner wants it visible.
-        CentreName.Text = shown?.AppName ?? "";
-        CentreName.Visibility = hasShown;
+        var centre = CentreText.For(shown?.AppName, shown?.Title, fadedPinKey);
+        CentreName.Text = centre.Name;
+        CentreName.Visibility = showName ? Visibility.Visible : Visibility.Collapsed;
         ThumbBox.Visibility = hasShown;
-        CentreTitle.Text = shown?.Title ?? "Aim at an app";
+        CentreTitle.Text = centre.Title;
         string position = shown is null ? "" : WindowPosition.Text(shownIndex, windowCount);
         CentrePosition.Text = position;
         CentrePosition.Visibility = position.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -389,7 +390,7 @@ public partial class WheelWindow : Window
         _thumbBoxLeftDip = c - ThumbBoxWidth / 2;
         // Pill (its DesiredSize includes its 8 px bottom margin, #21), name, then title (its DesiredSize includes its 8 px top margin), then the box's own 8 px top margin.
         double pillHeight = PinPill.DesiredSize.Height; // 0 when collapsed
-        _thumbBoxTopDip = top + pillHeight + (shown is null ? 0 : CentreName.DesiredSize.Height) + CentreTitle.DesiredSize.Height + ThumbBox.Margin.Top;
+        _thumbBoxTopDip = top + pillHeight + (showName ? CentreName.DesiredSize.Height : 0) + CentreTitle.DesiredSize.Height + ThumbBox.Margin.Top;
 
         _shownHandle = shown?.Handle ?? IntPtr.Zero;
         if (IsVisible) UpdateThumbnail();
