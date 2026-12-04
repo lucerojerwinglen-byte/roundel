@@ -8,6 +8,12 @@ public static class CentreText
     {
         if (string.IsNullOrEmpty(exePath)) return "?";
         var name = Path.GetFileNameWithoutExtension(exePath);
+        return AppNameFromProcessName(name);
+    }
+
+    /// <summary>The one naming rule: "spotify" gives "Spotify" (first letter upper-case). Null or empty gives "?".</summary>
+    public static string AppNameFromProcessName(string? name)
+    {
         if (string.IsNullOrEmpty(name)) return "?";
         return char.ToUpperInvariant(name[0]) + name.Substring(1);
     }
