@@ -1,0 +1,20 @@
+# Runs the repo's tests on every pull request, so "the tests pass" is checked by GitHub
+# and not only by an agent's word. Installed by /brain-init from the stack card.
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test

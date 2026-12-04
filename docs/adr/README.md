@@ -10,5 +10,6 @@ read both); **RETIRED by NNNN** (the feature it decided is gone); **SUPERSEDED b
 - [0003](0003-gesture-and-keys.md) — Hover or Tab, release Alt to switch, 100 ms quick tap, key map — active
 - [0004](0004-run-unelevated-in-v1.md) — Run unelevated; normal switcher appears over admin windows — active
 - [0005](0005-look-game-feel-own-design.md) — Game-wheel feel, own look: disc + steel blue (was dark glass + teal), crisp disc with pop-out aim, dim only — active, amended 2026-12-04
-- [0006](0006-orchestrator-and-helpers.md) — Main session orchestrates 6 helper subagents; work in phases with 4 stops — active, amended 2026-12-04 (retro)
+- [0006](0006-orchestrator-and-helpers.md) — Main session orchestrates helper subagents; work in phases — amended by 0008
 - [0007](0007-product-name-roundel-and-distribution.md) — Product name Roundel; public free download as a self-contained Inno Setup installer, unsigned; icon = sliced disc + one accent — active
+- [0008](0008-adopt-master-playbook.md) — Adopt master playbook: two stops, frontend\/backend builders, folder guard, CI — active
