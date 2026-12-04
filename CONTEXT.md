@@ -29,8 +29,8 @@ and a badge with its app count. Code: `SliceLayout`.
 The small number on a slice: its window count (hidden for 1), or on the More slice its app count. Code: `SliceBadge`.
 
 **Cycle**:
-Stepping through the windows of the selected slice with Q/E or the scroll wheel while the wheel
-is open; wraps at the ends. Code: `WheelSelection`, `AltTabGesture.Cycle`.
+Stepping through the windows of the selected slice with Q/E while the wheel
+is open (the scroll wheel steps between apps instead, #35); wraps at the ends. Code: `WheelSelection`, `AltTabGesture.Cycle`.
 
 **Gesture**:
 The Alt / Tab / Esc key sequence and what it means (quick tap, open wheel, step, switch, cancel). Code: `AltTabGesture`.

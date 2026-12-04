@@ -99,6 +99,34 @@ public class AltTabGestureTests
         Assert.Equal(GestureCommand.CyclePrevious, g.Cycle(next: false));
     }
 
+    [Fact]
+    public void Scroll_while_open_steps_to_the_next_or_previous_app()
+    {
+        var g = OpenWheel();
+        Assert.Equal(GestureCommand.StepNext, g.Scroll(next: true));
+        Assert.Equal(GestureCommand.StepPrevious, g.Scroll(next: false));
+    }
+
+    [Fact]
+    public void Scroll_does_nothing_unless_the_wheel_is_open()
+    {
+        var idle = new AltTabGesture();
+        Assert.Equal(GestureCommand.None, idle.Scroll(next: true));
+
+        var pending = new AltTabGesture();
+        pending.AltDown();
+        pending.Tab(atMs: 1000, shift: false);
+        Assert.Equal(GestureCommand.None, pending.Scroll(next: true));
+    }
+
+    [Fact]
+    public void Scroll_does_nothing_while_paused()
+    {
+        var g = OpenWheel();
+        g.Pause();
+        Assert.Equal(GestureCommand.None, g.Scroll(next: true));
+    }
+
     private static AltTabGesture OpenWheel()
     {
         var g = new AltTabGesture();

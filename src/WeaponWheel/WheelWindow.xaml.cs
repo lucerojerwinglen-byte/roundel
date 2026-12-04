@@ -435,6 +435,11 @@ public partial class WheelWindow : Window
     }
 
     /// <summary>Shows the wheel centred on the monitor under the mouse, sized for that monitor's scaling.</summary>
+    /// <summary>Where the wheel is on screen, in physical pixels: its centre and the DPI scale (#35).
+    /// The cursor is physical too, so "is the mouse over the ring" must use these, not the DIP sizes.</summary>
+    internal (double CentreX, double CentreY, double Scale) ScreenPlacement =>
+        (_leftPx + SizeDip * _scale / 2, _topPx + SizeDip * _scale / 2, _scale);
+
     internal void ShowCentredOn(Native.POINT cursor)
     {
         var monitor = Native.MonitorFromPoint(cursor, Native.MONITOR_DEFAULTTONEAREST);

@@ -10,8 +10,6 @@ namespace WeaponWheel;
 /// </summary>
 internal sealed class WheelController : IDisposable
 {
-    private const double MouseDeadZonePx = 25;
-
     private readonly AltTabGesture _gesture = new();
     private readonly WheelWindow _wheel = new();
     private readonly BackdropWindow _backdrop = new(); // dim behind the wheel (#16, #23)
@@ -168,11 +166,11 @@ internal sealed class WheelController : IDisposable
     }
 
     // Runs inside the mouse hook (only installed while the wheel is open): must stay fast. Returns true to swallow.
-    // shortcut: one cycle step per wheel message, whatever its size; upgrade = add up deltas to 120 per step if a touchpad or free-spinning wheel cycles too fast.
+    // shortcut: one step per wheel message, whatever its size; upgrade = add up deltas to 120 per step if a touchpad or free-spinning wheel steps too fast.
     private bool OnMouseWheel(uint mouseData)
     {
         if (!_gesture.IsWheelOpen) return false;
-        Queue(_gesture.Cycle(next: ScrollWheel.IsNext(mouseData))); // scroll down = next
+        Queue(_gesture.Scroll(next: ScrollWheel.IsNext(mouseData))); // scroll down = next app (#35); Q/E cycle windows
         return true;
     }
 
@@ -376,7 +374,10 @@ internal sealed class WheelController : IDisposable
         _lastCursor = cursor;
 
         if (_selection is null) return;
-        int pick = SliceAim.Pick(cursor.X - _aimOrigin.X, cursor.Y - _aimOrigin.Y, _selection.Slice, SliceLayout.SliceCount, MouseDeadZonePx);
+        // Hovering a slice selects it; anywhere else (hub, outside the circle) the mouse is ignored, Tab and scroll still work (#35, ADR 0003).
+        var (cx, cy, scale) = _wheel.ScreenPlacement;
+        int pick = SliceAim.PickOnWheel(cursor.X - cx, cursor.Y - cy, _selection.Slice,
+            WheelGeometry.InnerRadius * scale, WheelGeometry.OuterRadius * scale, SliceLayout.SliceCount);
         if (pick != _selection.Slice && pick < _slices.Count)
         {
             _selection.SelectSlice(pick);
