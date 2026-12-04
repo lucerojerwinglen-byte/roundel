@@ -11,7 +11,7 @@ internal static class Native
     public const int WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105;
     public const int VK_TAB = 0x09, VK_SHIFT = 0x10, VK_ESCAPE = 0x1B, VK_LMENU = 0xA4, VK_RMENU = 0xA5;
     public const uint LLKHF_INJECTED = 0x10;
-    public const int VK_E = 0x45, VK_Q = 0x51;
+    public const int VK_E = 0x45, VK_Q = 0x51, VK_W = 0x57;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public IntPtr dwExtraInfo; }
@@ -31,7 +31,8 @@ internal static class Native
 
     // Mouse hook (only installed while the wheel is open)
     public const int WH_MOUSE_LL = 14;
-    public const int WM_MOUSEWHEEL = 0x020A;
+    public const int WM_MOUSEWHEEL = 0x020A, WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205;
+    public const int WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct MSLLHOOKSTRUCT { public POINT pt; public uint mouseData, flags, time; public IntPtr dwExtraInfo; }
@@ -40,6 +41,12 @@ internal static class Native
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+
+    // Ask a window to close, like clicking its X (#15). Posted, not sent: we don't wait for the app (it may show a save prompt).
+    public const uint WM_CLOSE = 0x0010;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     // Fake key press (used to stop Alt from opening the app's menu bar, and to get "foreground rights")
     private const uint INPUT_KEYBOARD = 1, KEYEVENTF_KEYUP = 0x0002;
@@ -146,7 +153,7 @@ internal static class Native
 
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public static readonly IntPtr HWND_TOPMOST = new(-1);
-    public const uint SWP_NOACTIVATE = 0x0010;
+    public const uint SWP_NOACTIVATE = 0x0010, SWP_NOSIZE = 0x0001;
 
     [DllImport("user32.dll")]
     public static extern bool GetCursorPos(out POINT lpPoint);
@@ -187,4 +194,13 @@ internal static class Native
     public static extern int DwmUpdateThumbnailProperties(IntPtr hThumbnailId, ref DWM_THUMBNAIL_PROPERTIES ptnProperties);
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+
+    // Backdrop behind the wheel (#16): see-through window for the dim (blur removed in #23)
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MARGINS { public int Left, Right, Top, Bottom; }
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS pMarInset);
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 }

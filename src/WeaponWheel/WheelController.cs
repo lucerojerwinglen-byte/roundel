@@ -14,21 +14,35 @@ internal sealed class WheelController : IDisposable
 
     private readonly AltTabGesture _gesture = new();
     private readonly WheelWindow _wheel = new();
+    private readonly BackdropWindow _backdrop = new(); // dim behind the wheel (#16, #23)
     private readonly DispatcherTimer _timer;
     private readonly Dispatcher _ui;
     private readonly KeyboardHook _hook;
     private MouseHook? _mouseHook; // only while the wheel is open
 
-    private bool _altDown, _swallowTabUp, _swallowEscUp, _swallowQUp, _swallowEUp;
+    private bool _altDown, _swallowTabUp, _swallowEscUp, _swallowQUp, _swallowEUp, _swallowWUp;
+    private IReadOnlyList<AppGroup> _groups = new List<AppGroup>(); // apps at open time, kept so a pin change can re-arrange
     private IReadOnlyList<Slice<AppGroup>> _slices = new List<Slice<AppGroup>>();
     // Per slice, its windows in order (a More slice: all windows of all its apps, flattened).
     private List<IReadOnlyList<AppWindow>> _sliceWindows = new();
     private WheelSelection? _selection;
+    private string? _frontKey; // pin key of the app in front when the wheel opened (groups[0]), for the current-app arc (#18)
+    private static readonly string PinFile = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WeaponWheel", "pins.json");
+    // shortcut: reported to trace only; upgrade = tray balloon once the tray ticket (#17) lands
+    private PinBoard _pins = PinStore.Load(PinFile, msg => System.Diagnostics.Trace.WriteLine("WeaponWheel: " + msg));
+
+    private string? _pinMessage; // "PINNED TO SLOT n" / "UNPINNED" in the centre after a right-click (#21)
+
     private Native.POINT _aimOrigin, _lastCursor;
 
     public WheelController()
     {
         _ui = Dispatcher.CurrentDispatcher;
+        // The backdrop owns the wheel (set before the wheel's handle exists), so the order is always
+        // backdrop < wheel < live thumbnail host. Pre-shown offscreen so opening only moves it.
+        _backdrop.Prepare();
+        new System.Windows.Interop.WindowInteropHelper(_wheel).Owner = _backdrop.Handle;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(15), DispatcherPriority.Input, OnTick, _ui);
         _hook = new KeyboardHook(OnKey);
     }
@@ -55,6 +69,14 @@ internal sealed class WheelController : IDisposable
 
         if (vk == Native.VK_TAB && (_altDown || _swallowTabUp))
         {
+            if (_gesture.IsPaused)
+            {
+                // Paused (#17): Windows keeps Alt+Tab. Only swallow the up of a Tab whose down we swallowed before the pause.
+                if (isDown) { _swallowTabUp = false; return false; }
+                if (_swallowTabUp) { _swallowTabUp = false; return true; }
+                return false;
+            }
+
             if (isDown)
             {
                 bool wasActive = _gesture.IsActive;
@@ -97,6 +119,21 @@ internal sealed class WheelController : IDisposable
             return false;
         }
 
+        if (vk == Native.VK_W)
+        {
+            // W closes the centre window (#15), but only while the wheel is open; otherwise it types normally.
+            if (isDown && !_gesture.IsWheelOpen) { _swallowWUp = false; return false; }
+            if (isDown)
+            {
+                // Holding W sends repeat downs: act only on the first, or one hold would close window after window.
+                if (!_swallowWUp) Queue(_gesture.CloseKey());
+                _swallowWUp = true;
+                return true;
+            }
+            if (_swallowWUp) { _swallowWUp = false; return true; }
+            return false;
+        }
+
         if (vk == Native.VK_ESCAPE)
         {
             if (isDown && _gesture.IsActive)
@@ -124,6 +161,22 @@ internal sealed class WheelController : IDisposable
         return true;
     }
 
+    // Runs inside the mouse hook: right-click while open toggles the selected slice's pin (#14). Returns true to swallow.
+    private bool OnRightDown()
+    {
+        if (!_gesture.IsWheelOpen) return false;
+        Queue(_gesture.RightClick());
+        return true;
+    }
+
+    // Runs inside the mouse hook: middle-click while open closes the centre window (#15). Returns true to swallow.
+    private bool OnMiddleDown()
+    {
+        if (!_gesture.IsWheelOpen) return false;
+        Queue(_gesture.CloseKey());
+        return true;
+    }
+
     private void Queue(GestureCommand cmd)
     {
         if (cmd != GestureCommand.None) _ui.BeginInvoke(() => Handle(cmd));
@@ -131,25 +184,33 @@ internal sealed class WheelController : IDisposable
 
     private void Handle(GestureCommand cmd)
     {
+        // None comes every tick and must not clear the message; TogglePin sets it. Any other action clears it (#21).
+        if (cmd is not (GestureCommand.None or GestureCommand.TogglePin)) _pinMessage = null;
         switch (cmd)
         {
             case GestureCommand.OpenWheel:
-                _slices = SliceLayout.Arrange(WindowList.GroupByApp(WindowList.Snapshot(_wheel.Handle)));
-                _sliceWindows = _slices.Select(s => SliceWindows.Flatten(s.Apps, a => a.Windows)).ToList();
-                // Like normal Alt+Tab: start on the previous app (slice 0 is the one you're in).
-                _selection = new WheelSelection(_sliceWindows.Select(w => w.Count).ToList(), _slices.Count > 1 ? 1 : 0);
+                var groups = WindowList.GroupByApp(WindowList.Snapshot(_wheel.Handle));
+                _groups = groups;
+                _frontKey = groups.Count > 0 ? PinKey(groups[0]) : null;
+                ArrangeSlices();
+                // Like normal Alt+Tab: start on the previous app, wherever pins put its slice (ADR 0003).
+                int start = groups.Count > 1 ? SliceLayout.SliceOf(_slices, groups[1]) : 0;
+                if (start < 0 || _sliceWindows[start].Count == 0)
+                    start = Math.Max(0, _sliceWindows.FindIndex(w => w.Count > 0));
+                _selection = new WheelSelection(_sliceWindows.Select(w => w.Count).ToList(), start);
                 Native.GetCursorPos(out _aimOrigin);
                 _lastCursor = _aimOrigin;
                 Render();
+                _backdrop.FadeInOn(_aimOrigin);
                 _wheel.ShowCentredOn(_aimOrigin);
-                _mouseHook ??= new MouseHook(OnMouseWheel); // we're on the UI thread here
+                _mouseHook ??= new MouseHook(OnMouseWheel, OnRightDown, OnMiddleDown, OnPendingUpSwallowed); // we're on the UI thread here
                 break;
 
             case GestureCommand.StepNext:
             case GestureCommand.StepPrevious:
                 if (_slices.Count == 0 || _selection is null) break;
                 int step = cmd == GestureCommand.StepNext ? 1 : -1;
-                _selection.SelectSlice(((_selection.Slice + step) % _slices.Count + _slices.Count) % _slices.Count);
+                _selection.SelectSlice(SliceSteps.Step(_sliceWindows.Select(w => w.Count).ToList(), _selection.Slice, step));
                 Render();
                 break;
 
@@ -158,6 +219,14 @@ internal sealed class WheelController : IDisposable
                 if (_selection is null) break;
                 if (cmd == GestureCommand.CycleNext) _selection.NextWindow(); else _selection.PreviousWindow();
                 Render();
+                break;
+
+            case GestureCommand.TogglePin:
+                TogglePin();
+                break;
+
+            case GestureCommand.CloseWindow:
+                CloseShownWindow();
                 break;
 
             case GestureCommand.JumpToLast:
@@ -177,6 +246,94 @@ internal sealed class WheelController : IDisposable
                 Close();
                 break;
         }
+    }
+
+    private static string? PinKey(AppGroup g) => g.Windows[0].ExePath;
+
+    private void ArrangeSlices()
+    {
+        _slices = SliceLayout.Arrange(_groups, PinKey, _pins);
+        _sliceWindows = _slices.Select(s => SliceWindows.Flatten(s.Apps, a => a.Windows)).ToList();
+    }
+
+    // Right-click on the selected slice: pin or unpin it, save, and redraw at once (#14, ADR 0002/0003).
+    // More and empty slices are left alone (PinToggle returns false).
+    private void TogglePin()
+    {
+        if (_selection is null || _slices.Count == 0) return;
+        int at = _selection.Slice;
+        var slice = _slices[at];
+        AppGroup? app = !slice.IsMore && slice.Apps.Count > 0 ? slice.Apps[0] : null;
+        int window = _selection.Window;
+
+        if (!PinToggle.Apply(_pins, _slices, at, PinKey)) return;
+
+        try
+        {
+            SavePins();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // shortcut: reported to trace only, the pin still applies for this session; upgrade = tray balloon once #17 lands
+            System.Diagnostics.Trace.WriteLine("WeaponWheel: could not save the pin file: " + ex.Message);
+        }
+
+        // Unpinning can move apps to other slices: re-arrange, and keep the selection on the same app (and window).
+        ArrangeSlices();
+        _pinMessage = PinMark.Message(_pins.Pins.ContainsKey(at), at);
+        // A faded or empty slice has no app to follow: the selection stays on the same index.
+        int now = at;
+        if (app is not null)
+        {
+            now = SliceLayout.SliceOf(_slices, app);
+            if (now < 0) throw new InvalidOperationException("Re-arranged slices lost the selected app.");
+        }
+        _selection = new WheelSelection(_sliceWindows.Select(w => w.Count).ToList(), now);
+        if (app is not null)
+            for (int i = 0; i < window; i++) _selection.NextWindow();
+        Render();
+    }
+
+    // W or middle-click: ask the shown window to close, like clicking its X, and drop it from the wheel at once (#15, ADR 0003).
+    // The wheel stays open. If that was the app's last window the app leaves the wheel (a pinned app becomes a faded slot).
+    private void CloseShownWindow()
+    {
+        var shown = ShownWindow();
+        if (shown is null || _selection is null) return; // empty or faded slice: nothing to close
+
+        // Posted, not sent: we never wait on the app, so it can still show its "Save changes?" prompt.
+        if (!Native.PostMessage(shown.Handle, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero))
+        {
+            // Likely cause: we run unelevated (ADR 0004), and Windows (UIPI) blocks posting to admin windows such as
+            // Task Manager or an admin terminal. The window stays in the wheel, since it didn't close.
+            // shortcut: reported to trace only; upgrade = tray balloon once #17 lands
+            System.Diagnostics.Trace.WriteLine($"WeaponWheel: could not ask the window to close (error {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}).");
+            return;
+        }
+
+        // shortcut: the window leaves the wheel as soon as it's asked to close, even if its app then cancels (e.g. Cancel on the save prompt);
+        // upgrade = re-check with IsWindow after a short delay if that confuses in use. It's back on the next open either way.
+        _groups = _groups
+            .Select(g => g.Windows.Contains(shown) ? g with { Windows = g.Windows.Where(w => w != shown).ToList() } : g)
+            .Where(g => g.Windows.Count > 0)
+            .ToList();
+
+        int slice = _selection.Slice;
+        _selection.WindowClosed(); // keeps the index, so the next window slides in (wraps after the last)
+        int window = _selection.Window;
+
+        // Re-arrange from the updated apps: a closed app's slice empties or turns faded (pinned), and later apps move up.
+        ArrangeSlices();
+        if (_sliceWindows[slice].Count == 0)
+        {
+            // Nothing left here: go to the first slice with windows, as opening does.
+            slice = Math.Max(0, _sliceWindows.FindIndex(w => w.Count > 0));
+            window = 0;
+        }
+        if (window >= _sliceWindows[slice].Count) window = 0; // a More slice that turned into a single app
+        _selection = new WheelSelection(_sliceWindows.Select(w => w.Count).ToList(), slice);
+        for (int i = 0; i < window; i++) _selection.NextWindow();
+        Render();
     }
 
     // Every 15 ms while active: open the wheel once Alt+Tab has been held long enough, and follow the mouse.
@@ -201,28 +358,40 @@ internal sealed class WheelController : IDisposable
         if (pick != _selection.Slice && pick < _slices.Count)
         {
             _selection.SelectSlice(pick);
+            _pinMessage = null;
             Render();
         }
     }
 
-    /// <summary>The window the selection points at (slice + window inside it). Null only when there are no slices at all;
-    /// any other mismatch is a bug and throws.</summary>
+    /// <summary>The window the selection points at (slice + window inside it). Null when there are no slices or the slice is empty/faded;
+    /// a selection outside the lists is a bug and throws.</summary>
     private AppWindow? ShownWindow() =>
-        _selection is null || _sliceWindows.Count == 0 ? null : SliceWindows.Target(_sliceWindows, _selection);
+        _selection is null || _sliceWindows.Count == 0 || !SliceWindows.TryTarget(_sliceWindows, _selection, out var target) ? null : target;
 
     private void Render()
     {
         var shown = ShownWindow();
         int index = shown is null ? 0 : _selection!.Window;
         int count = shown is null ? 0 : _sliceWindows[_selection!.Slice].Count;
-        _wheel.Render(_slices, _selection?.Slice ?? -1, shown, index, count);
+        var pinned = Enumerable.Range(0, _slices.Count).Select(i => PinMark.Shows(_pins, _slices, i)).ToList();
+        _wheel.Render(_slices, _selection?.Slice ?? -1, SlotLabel.CurrentAppSlice(_slices, PinKey, _frontKey), shown, index, count, pinned, _pinMessage);
     }
+
+    // Runs inside the mouse hook once a right- or middle-button up it was waiting for is swallowed.
+    // Close() kept the hook alive for it; remove it now, unless the wheel reopened meanwhile (then it's reused)
+    // or the other button's up is still pending.
+    private void OnPendingUpSwallowed() =>
+        _ui.BeginInvoke(() => { if (!_gesture.IsWheelOpen && _mouseHook?.PendingUp != true) RemoveMouseHook(); });
 
     private void Close()
     {
-        RemoveMouseHook();
+        _pinMessage = null;
+        // Alt released while the right or middle button is still down: keep the hook so it swallows that button up,
+        // or the app under the cursor would react to it (context menu, middle-click). OnPendingUpSwallowed removes it after.
+        if (_mouseHook?.PendingUp != true) RemoveMouseHook();
         _timer.Stop();
         _wheel.Hide();
+        _backdrop.FadeOut(); // no-op after a quick tap (never shown); the fade runs after SwitchTo, not before it
     }
 
     private void RemoveMouseHook()
@@ -241,11 +410,34 @@ internal sealed class WheelController : IDisposable
             Native.SwitchToThisWindow(hWnd, true);
     }
 
+    /// <summary>Saves the pins to %AppData%\WeaponWheel\pins.json. Ticket #14 calls this.</summary>
+    internal void SavePins() => PinStore.Save(_pins, PinFile);
+
+    public bool IsPaused => _gesture.IsPaused;
+
+    /// <summary>Tray Pause (#17): the gesture ignores everything, so the hook swallows nothing and Windows keeps Alt+Tab.
+    /// An open wheel is closed without switching. Must be called on the UI thread.</summary>
+    public void SetPaused(bool paused)
+    {
+        if (paused == _gesture.IsPaused) return;
+        if (paused)
+        {
+            _gesture.Pause();
+            Close();
+        }
+        else
+        {
+            _gesture.Resume();
+            if (_altDown) _gesture.AltDown(); // Alt held through Resume arms the gesture
+        }
+    }
+
     public void Dispose()
     {
         _hook.Dispose();
         RemoveMouseHook();
         _timer.Stop();
         _wheel.Close();
+        _backdrop.Close();
     }
 }

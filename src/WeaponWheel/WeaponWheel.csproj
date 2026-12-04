@@ -1,15 +1,24 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <!-- WinForms adds these implicit usings; they clash with WPF names (Application, Point, Color, Brushes...) -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\WeaponWheel.Core\WeaponWheel.Core.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
+    <!-- WPF host; WinForms only for NotifyIcon; DPI awareness (PerMonitorV2) stays in app.manifest, which WPF needs -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms> <!-- only for NotifyIcon (#17); SDK framework reference, not a package -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 

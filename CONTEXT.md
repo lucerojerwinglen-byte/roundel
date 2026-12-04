@@ -48,4 +48,7 @@ small separate window over the box, `LiveThumbnail`), its title, and `‹ 1 / 3 
 has more than one window. Code: `CentrePreview` (fit + position text).
 
 **Pinned app**:
-An app the user has fixed to a slice so it never moves. Unpinned apps fill the empty slices by most-recent use. (Planned.)
+An app the user has fixed to a slice (right-click while the wheel is open) so it never moves. Unpinned apps
+fill the empty slices by most-recent use. A pinned app that isn't running keeps its slice as a faded icon.
+Slice 7 (the More slice) can't be pinned. A pinned slice shows a pin in its icon's corner; pinning or unpinning flashes "PINNED TO SLOT n" / "UNPINNED"
+in the centre. Saved in `%AppData%\WeaponWheel\pins.json`. Code: `PinBoard`, `PinStore`, `PinMark`.

@@ -88,6 +88,28 @@ public class SliceWindowsTests
             $"Expected an out-of-range exception, got: {ex?.GetType().Name ?? "none"}");
     }
 
+    // ADR 0002: releasing Alt on an empty or faded-pin slice does nothing.
+    [Fact]
+    public void TryTarget_on_an_empty_slice_is_false_and_gives_no_window()
+    {
+        var perSlice = new IReadOnlyList<string>[] { new[] { "VS Code 1" }, Array.Empty<string>() };
+        var selection = new WheelSelection(new[] { 1, 0 }, startSlice: 1);
+
+        Assert.False(SliceWindows.TryTarget(perSlice, selection, out var target));
+        Assert.Null(target);
+    }
+
+    [Fact]
+    public void TryTarget_on_a_slice_with_windows_is_true_with_the_shown_window()
+    {
+        var perSlice = new IReadOnlyList<string>[] { Array.Empty<string>(), new[] { "Chrome 1", "Chrome 2" } };
+        var selection = new WheelSelection(new[] { 0, 2 }, startSlice: 1);
+        selection.NextWindow();
+
+        Assert.True(SliceWindows.TryTarget(perSlice, selection, out var target));
+        Assert.Equal("Chrome 2", target);
+    }
+
     [Fact]
     public void ScrollWheel_down_is_next()
     {
