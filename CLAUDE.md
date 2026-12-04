@@ -7,7 +7,8 @@ Weapon Wheel: a Windows utility that replaces the Alt+Tab switcher with a radial
 
 All work in this repo follows `docs/agents/senior-loop.md`. Read it before planning or
 implementing anything. Work runs in **phases**: the main session orchestrates the helper
-subagents in `.claude/agents/` as set out in `docs/agents/orchestrator.md` (ADR 0006).
+subagents in `.claude/agents/` as set out in `docs/agents/orchestrator.md`. Commands and folders
+are in `docs/agents/stack.md` (ADRs 0006, 0008).
 
 ## Project brain (read these first, then only what the task needs)
 

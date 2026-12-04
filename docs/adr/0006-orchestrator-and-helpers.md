@@ -1,6 +1,6 @@
 # 0006 — Orchestrator workflow: main session leads six helper subagents, work runs in phases
 
-- Status: active, amended 2026-12-04 (pilot retro; see the end)
+- Status: active, amended 2026-12-04 (pilot retro; see the end); amended by 0008 (two stops, new builders)
 - Date: 2026-12-03
 
 ## Context

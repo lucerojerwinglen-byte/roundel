@@ -17,9 +17,11 @@ Do this before anything else, every session, including after `/clear`:
 1. Read `CONTEXT.md` and the ADR index (`docs/adr/README.md`), then only the
    glossary files and ADRs for the area being touched.
 2. Read the open spec and tickets on the issue tracker.
-3. State in one short paragraph: what this project is, which ticket is current,
-   and what its acceptance check is.
-4. Wait. Do not begin work off the back of orientation.
+3. State in one short paragraph: what this project is, which ticket or phase is
+   current, and what its acceptance check is.
+4. Go straight on to the plan: draft the next phase (the orchestrator's Stop 1),
+   which is where the owner approves. Write no code and no tickets before that
+   approval. In solo mode, wait for the owner's go instead.
 
 Never re-derive a decision that is already written down. If a written decision
 now looks wrong, raise it as a decision to revisit — do not quietly implement
@@ -43,25 +45,31 @@ Rules for the chain:
   in the same context window or the spec has to be re-fetched and can truncate.
 - Once tickets exist, `/clear` between them is encouraged. The tickets are the
   state; the transcript is not.
-- Work **one ticket at a time**. Finish, prove, stop, wait for approval.
+- Work **one ticket at a time**. In solo mode: finish, prove, stop, wait for
+  approval. In a phase, the stops are the orchestrator's (below).
 
 ---
 
-## Phases (default in this repo)
+## Phases (default)
 
-Work runs in **phases**: a batch of related tickets (one GitHub milestone) done one after
-another, with helper subagents doing the steps. Who does what, and the four stops, are in
-`docs/agents/orchestrator.md` (why: ADR 0006). Inside a phase:
+In a repo with tests, work runs in **phases** and is led by an orchestrator.
+
+- A phase is a batch of related tickets: one GitHub milestone, one branch, one PR.
+- The orchestrator is the main session. Specialist helpers in `.claude/agents/` do the steps.
+- Who does what, and when to run helpers in parallel, is in `docs/agents/orchestrator.md`.
+- The repo's commands and folders are in `docs/agents/stack.md`.
+
+Inside a phase:
 
 - Each ticket still gets its own failing test, its own review and its own commit.
-- The branch is `phase-<n>-<slug>`, one per phase; the PR closes every ticket in it.
-- The owner approves at the phase stops instead of after every ticket. A serious problem
-  still stops work at once.
-- Git: approving stop 2 allows one local commit per ticket after its review. Push, PR and
-  merge only when the owner says so, which overrides the "allowed without asking" list below
-  for phase work.
+- The branch is `phase-<n>-<slug>`, one per phase. The PR closes every ticket in it.
+- **Two stops:** Stop 1 (plan, tickets, preview) and Stop 2 (walkthrough, retro, PR). The
+  reviewer checks the failing tests in between. A serious problem still stops work at once.
+- Git: commits on the phase branch, a plain push of it, and opening its PR need no asking.
+  Merging happens only when the owner says the word "merge".
 
-"Solo mode" runs a single ticket the old way, under the rest of this file.
+**Solo mode** ("solo mode", or a repo without tests) runs a single ticket the old way, under
+the rest of this file. Use it for tiny fixes, copy-only website edits and videos.
 
 ---
 
@@ -180,12 +188,20 @@ diff-reading surface — do not bypass it to save a step.
 
 Operational rules:
 
-- **Allowed without asking, on the ticket branch only:** `git status`, `diff`, `log`,
-  `switch -c ticket-<n>-<slug>`, `add` (never staging data files or secrets, see above),
-  `commit`, `git push -u origin ticket-<n>-<slug>` (plain push, no force), and opening a
-  pull request for that branch with `Closes #<n>`. Show the commit message and PR text
-  in chat as you go.
-- **Ask first, every time:** `git merge` or merging a PR, `git pull`/`rebase` onto the
+- **Allowed without asking, on your own branch only** (`ticket-<n>-<slug>`,
+  `phase-<n>-<slug>`, or `wrap-up-<date>`):
+  - `git status`, `diff`, `log`;
+  - `switch -c` to that branch;
+  - `add` (never staging data files or secrets, see above);
+  - `commit`;
+  - `git push -u origin <that branch>` (plain push, no force);
+  - opening a pull request for it with `Closes #<n>`.
+
+  Show the commit message and PR text in chat as you go.
+- **Merging:** only when the owner says "merge" for that PR, and then confirm it with
+  `gh api repos/{owner}/{repo}/pulls/<n> --jq .merged`. The one exception is `/wrap-up`: its
+  notes-only PR goes through the guarded `~/.claude/skills/wrap-up/safe-merge.mjs`.
+- **Ask first, every time:** `git merge` into anything, `git pull`/`rebase` onto the
   ticket branch when it would rewrite commits, `git stash`, `git reset`, `git checkout --`
   or anything that discards uncommitted work, deleting any branch (local or remote), and
   creating tags or releases.
