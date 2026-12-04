@@ -41,6 +41,11 @@ Alt+Tab pressed and released within 150 ms: switches to the last window without 
 **Aim**:
 Picking a slice by mouse direction, measured from the **aim origin** (where the cursor was when
 the wheel opened). Movement inside the **dead zone** (25 px) keeps the current slice. Code: `SliceAim`.
+The aimed slice **pops out**: it slides 10 px outwards with a glow and a bigger icon. Code: `WheelGeometry.PopOffset`, `SliceLook`.
+
+**Dim**:
+The half-dark layer over the desktop behind the wheel; fades in and out over 160 ms. No blur (removed in #23).
+Code: `BackdropFade`, `BackdropWindow`.
 
 **Centre preview**:
 The middle of the wheel: the shown window's app name, a **live thumbnail** (a DWM thumbnail in a
