@@ -63,4 +63,75 @@ public class WheelGeometryTests
         Assert.Equal(0, x, 2);
         Assert.Equal(196, y, 2);
     }
+
+    [Fact]
+    public void Pop_distance_is_10()
+    {
+        Assert.Equal(10, WheelGeometry.PopDistance);
+    }
+
+    [Fact]
+    public void Slice_0_pops_out_straight_up()
+    {
+        var (x, y) = WheelGeometry.PopOffset(0);
+
+        Assert.Equal(0, x, 2);
+        Assert.Equal(-10, y, 2);
+    }
+
+    [Fact]
+    public void Slice_1_pops_out_on_the_top_right_diagonal()
+    {
+        var (x, y) = WheelGeometry.PopOffset(1);
+
+        Assert.Equal(7.07, x, 2);
+        Assert.Equal(-7.07, y, 2);
+    }
+
+    [Fact]
+    public void Slice_2_pops_out_to_the_right()
+    {
+        var (x, y) = WheelGeometry.PopOffset(2);
+
+        Assert.Equal(10, x, 2);
+        Assert.Equal(0, y, 2);
+    }
+
+    [Fact]
+    public void Slice_4_pops_out_straight_down()
+    {
+        var (x, y) = WheelGeometry.PopOffset(4);
+
+        Assert.Equal(0, x, 2);
+        Assert.Equal(10, y, 2);
+    }
+
+    [Fact]
+    public void Every_slice_pops_out_by_exactly_the_pop_distance()
+    {
+        for (int slice = 0; slice < 8; slice++)
+        {
+            var (x, y) = WheelGeometry.PopOffset(slice);
+
+            Assert.Equal(WheelGeometry.PopDistance, Math.Sqrt(x * x + y * y), 2);
+        }
+    }
+
+    [Fact]
+    public void Divider_runs_from_165_to_246()
+    {
+        var (inner, outer) = WheelGeometry.DividerSpan();
+
+        Assert.Equal(165, inner, 2);
+        Assert.Equal(246, outer, 2);
+    }
+
+    [Fact]
+    public void Wheel_has_room_for_the_aimed_slice_pop_out_and_glow()
+    {
+        double needed = WheelGeometry.OuterRadius + WheelGeometry.PopGrow + WheelGeometry.PopDistance + WheelGeometry.GlowRadius;
+
+        Assert.True(WheelGeometry.Size / 2 >= needed,
+            $"Half the wheel size is {WheelGeometry.Size / 2} but the pop-out needs {needed}.");
+    }
 }

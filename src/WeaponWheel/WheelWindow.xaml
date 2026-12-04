@@ -1,7 +1,7 @@
 <Window x:Class="WeaponWheel.WheelWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Weapon Wheel" Width="560" Height="560"
+        Title="Weapon Wheel" Width="600" Height="600"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
         Left="-10000" Top="-10000">
@@ -11,22 +11,37 @@
         <Grid.RenderTransform>
             <ScaleTransform x:Name="RootScale" ScaleX="1" ScaleY="1" />
         </Grid.RenderTransform>
-        <Canvas Width="560" Height="560" IsHitTestVisible="False">
-            <!-- The disc: solid dark fill, dark rim. -->
-            <Ellipse Canvas.Left="13" Canvas.Top="13" Width="534" Height="534"
-                     Fill="#16181C" Stroke="#07080A" StrokeThickness="5" />
+        <Canvas Width="600" Height="600" IsHitTestVisible="False">
+            <!-- The disc (#22): lit softly from the top, dark rim, 1 px highlight just inside it. Centre is 300,300. -->
+            <Ellipse Canvas.Left="33" Canvas.Top="33" Width="534" Height="534" Stroke="#07080A" StrokeThickness="5">
+                <Ellipse.Fill>
+                    <RadialGradientBrush Center="0.5,0.28" GradientOrigin="0.5,0.28" RadiusX="0.8" RadiusY="0.8">
+                        <GradientStop Color="#22262D" Offset="0" />
+                        <GradientStop Color="#111316" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse Canvas.Left="37" Canvas.Top="37" Width="526" Height="526" Stroke="#14FFFFFF" StrokeThickness="1" />
             <!-- Selected slice: steel blue, lighter toward the rim (preview: #233247 at 50% of r=250, #5E80AD at the rim). -->
+            <!-- Aimed slice (#22): pops out by WheelGeometry.PopOffset (WedgeShift, animated in code), steel glow, bright edge. -->
             <Path x:Name="SelectedWedge">
+                <Path.RenderTransform>
+                    <TranslateTransform x:Name="WedgeShift" />
+                </Path.RenderTransform>
+                <Path.Effect>
+                    <DropShadowEffect Color="#5E80AD" ShadowDepth="0" BlurRadius="18" Opacity="0.55" />
+                </Path.Effect>
                 <Path.Fill>
-                    <RadialGradientBrush MappingMode="Absolute" Center="280,280" GradientOrigin="280,280" RadiusX="269" RadiusY="269">
+                    <RadialGradientBrush MappingMode="Absolute" Center="300,300" GradientOrigin="300,300" RadiusX="269" RadiusY="269">
                         <GradientStop Color="#233247" Offset="0.5" />
                         <GradientStop Color="#5E80AD" Offset="1" />
                     </RadialGradientBrush>
                 </Path.Fill>
             </Path>
-            <Path x:Name="Dividers" Stroke="#17FFFFFF" StrokeThickness="1.5" />
+            <Path x:Name="Dividers" Stroke="#12FFFFFF" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            <Path x:Name="SelectedEdge" Stroke="#A9C1E0" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransform="{Binding RenderTransform, ElementName=SelectedWedge}" />
             <!-- Centre hub: darker, lit from below (preview hubGrad). -->
-            <Ellipse Canvas.Left="131" Canvas.Top="131" Width="298" Height="298" Stroke="#0DFFFFFF" StrokeThickness="1">
+            <Ellipse Canvas.Left="151" Canvas.Top="151" Width="298" Height="298" Stroke="#805E80AD" StrokeThickness="1.5">
                 <Ellipse.Fill>
                     <RadialGradientBrush Center="0.5,0.717" GradientOrigin="0.5,0.717" RadiusX="0.54" RadiusY="0.54">
                         <GradientStop Color="#1C1F25" Offset="0" />
@@ -41,11 +56,11 @@
                 </Path.Effect>
             </Path>
         </Canvas>
-        <Canvas x:Name="SliceContents" Width="560" Height="560" />
+        <Canvas x:Name="SliceContents" Width="600" Height="600" />
         <!-- Centre, top to bottom: app name, window title, thumbnail box, "‹ n / m ›". Positioned in code (Render) so the
              thumbnail box's place is known without a layout pass. The live thumbnail itself is drawn by DWM into a
              separate small window placed over the box (LiveThumbnail). -->
-        <Canvas Width="560" Height="560" IsHitTestVisible="False">
+        <Canvas Width="600" Height="600" IsHitTestVisible="False">
             <StackPanel x:Name="CentreStack" Width="240">
                 <!-- Pin message pill (#21): "PINNED TO SLOT n" / "UNPINNED", shown briefly after a right-click. -->
                 <Border x:Name="PinPill" CornerRadius="999" Background="#1FFFFFFF" Padding="10,4" Margin="0,0,0,8"

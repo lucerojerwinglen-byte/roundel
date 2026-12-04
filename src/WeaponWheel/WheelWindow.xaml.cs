@@ -19,7 +19,9 @@ public partial class WheelWindow : Window
     private static readonly Brush IconPlaceholderFill = Frozen("#3F3F46");
     private static readonly Brush BadgeFill = Frozen("#F2F4F7");
     private static readonly Brush BadgeText = Frozen("#111318");
-    private const double IconSize = 40;
+    private static readonly double IconBox = SliceLook.IconSize(aimed: true); // fixed icon area: the aimed icon is the biggest (#22)
+    private static readonly TimeSpan AimDuration = TimeSpan.FromMilliseconds(160);
+    private const double PopGrow = WheelGeometry.PopGrow;
     private const double ArcRadius = WheelGeometry.OuterRadius + 2; // preview: wedge radius + 2
     private const double ThumbBoxWidth = 136, ThumbBoxHeight = 80, ThumbBoxBorder = 1;
 
@@ -30,8 +32,15 @@ public partial class WheelWindow : Window
     private int _leftPx, _topPx;           // wheel's top-left on screen, physical pixels
     private double _scale = 1;             // monitor DPI / 96 used for the wheel
 
-    private readonly Geometry[] _wedgeShapes = new Geometry[8];
+    private readonly Geometry[] _popWedgeShapes = new Geometry[8]; // aimed wedge: outer radius + 6 (#22)
+    private readonly Geometry[] _popEdgeShapes = new Geometry[8];  // bright arc just inside its outer edge (#22)
     private readonly Geometry[] _arcShapes = new Geometry[8];
+    private readonly Geometry[] _popArcShapes = new Geometry[8]; // current-app arc when its slice is aimed: just outside the popped wedge (#22)
+    private readonly TranslateTransform _arcShift = new();
+    private int _lastArcPop = -2;          // slice whose current-app arc is popped out, -1 none, -2 = just opened
+    private readonly TranslateTransform[] _shifts = new TranslateTransform[8]; // each slice's content pop offset (#22)
+    private readonly Grid[] _iconHolders = new Grid[8];
+    private int _lastAim = -2;             // aim last rendered; -2 = wheel just opened, snap without animating
     private readonly StackPanel[] _contents = new StackPanel[8];
     private readonly Image[] _icons = new Image[8];
     private readonly Border[] _placeholders = new Border[8];
@@ -55,6 +64,8 @@ public partial class WheelWindow : Window
     public WheelWindow()
     {
         InitializeComponent();
+        ((System.Windows.Media.Effects.DropShadowEffect)SelectedWedge.Effect).BlurRadius = WheelGeometry.GlowRadius;
+        CurrentArc.RenderTransform = _arcShift;
         BuildSliceShapes();
         SourceInitialized += (_, _) =>
         {
@@ -66,7 +77,7 @@ public partial class WheelWindow : Window
             _thumbnail = new LiveThumbnail(hwnd);
         };
         // The live thumbnail goes when the wheel closes, and is freed while both windows still exist.
-        IsVisibleChanged += (_, _) => { if (!IsVisible) _thumbnail?.Hide(); };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) { _thumbnail?.Hide(); _lastAim = _lastArcPop = -2; } };
         Closing += (_, _) => _thumbnail?.Dispose();
     }
 
@@ -79,8 +90,9 @@ public partial class WheelWindow : Window
             for (int i = 0; i < 8; i++)
             {
                 double edge = WheelGeometry.CentreAngle(i) - 22.5; // preview: dividers on the slice edges, hub to rim
-                ctx.BeginFigure(PointAt(c, WheelGeometry.InnerRadius, edge), false, false);
-                ctx.LineTo(PointAt(c, WheelGeometry.OuterRadius, edge), true, false);
+                var (from, to) = WheelGeometry.DividerSpan(); // #22: shorter than hub-to-rim
+                ctx.BeginFigure(PointAt(c, from, edge), false, false);
+                ctx.LineTo(PointAt(c, to, edge), true, false);
             }
         dividers.Freeze();
         Dividers.Data = dividers;
@@ -88,26 +100,30 @@ public partial class WheelWindow : Window
         for (int i = 0; i < 8; i++)
         {
             double start = WheelGeometry.CentreAngle(i) - 22.5, end = start + 45;
-            _wedgeShapes[i] = WedgeGeometry(c, start, end);
-            _arcShapes[i] = ArcGeometry(c, start + 3, end - 3); // preview: 3 degrees in from each edge
+            _popWedgeShapes[i] = WedgeGeometry(c, start, end, WheelGeometry.OuterRadius + PopGrow);
+            _popEdgeShapes[i] = ArcGeometry(c, start + 1.5, end - 1.5, WheelGeometry.OuterRadius + PopGrow - 4); // #22: 1.5 degrees in, 4 px inside the edge
+            _arcShapes[i] = ArcGeometry(c, start + 3, end - 3, ArcRadius); // preview: 3 degrees in from each edge
+            _popArcShapes[i] = ArcGeometry(c, start + 3, end - 3, WheelGeometry.OuterRadius + PopGrow + 2); // #22: the popped wedge's edge + 2
 
             // ContentOffset (196, pinned by tests) is centred for the old 128 hub; push it out to the middle of the ring.
             double push = (WheelGeometry.InnerRadius + WheelGeometry.OuterRadius) / 2 / WheelGeometry.ContentRadius;
             var (ox, oy) = WheelGeometry.ContentOffset(i);
             (ox, oy) = (ox * push, oy * push);
             _contents[i] = BuildSliceContent(i);
+            _shifts[i] = new TranslateTransform();
+            _contents[i].RenderTransform = _shifts[i];
             Canvas.SetLeft(_contents[i], c + ox - LabelWidth / 2);
             _contentCentreY[i] = c + oy;
             SliceContents.Children.Add(_contents[i]);
         }
     }
 
-    /// <summary>One slice's content: a 40x40 icon area (icon, placeholder or More glyph) with a badge, above the slot number.</summary>
+    /// <summary>One slice's content: a fixed 54x54 icon area holding the icon box (46, or 54 when aimed, #22) with a badge, above the slot number.</summary>
     private StackPanel BuildSliceContent(int i)
     {
-        _icons[i] = new Image { Width = IconSize, Height = IconSize, Stretch = Stretch.Uniform };
+        _icons[i] = new Image { Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapScalingMode(_icons[i], BitmapScalingMode.HighQuality);
-        _placeholders[i] = new Border { Width = IconSize, Height = IconSize, CornerRadius = new CornerRadius(10), Background = IconPlaceholderFill };
+        _placeholders[i] = new Border { CornerRadius = new CornerRadius(10), Background = IconPlaceholderFill };
         _moreGlyphs[i] = new TextBlock
         {
             Text = "\u22EF", // "⋯"
@@ -117,7 +133,9 @@ public partial class WheelWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var iconBox = new Grid { Width = IconSize, Height = IconSize };
+        // The icon box's size animates; its children (icon, badge, pin) follow its corners.
+        var iconBox = new Grid { Width = SliceLook.IconSize(false), Height = SliceLook.IconSize(false), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _iconHolders[i] = iconBox;
         iconBox.Children.Add(_placeholders[i]);
         iconBox.Children.Add(_icons[i]);
         iconBox.Children.Add(_moreGlyphs[i]);
@@ -140,9 +158,11 @@ public partial class WheelWindow : Window
             Child = _badgeTexts[i],
         };
         // A Canvas never clips, so the badge can hang off the icon's top-right corner (preview: right -8, top -7).
-        var iconArea = new Canvas { Width = IconSize, Height = IconSize, HorizontalAlignment = HorizontalAlignment.Center };
+        var corners = new Canvas();
+        iconBox.Children.Add(corners);
+        var iconArea = new Grid { Width = IconBox, Height = IconBox, HorizontalAlignment = HorizontalAlignment.Center };
         iconArea.Children.Add(iconBox);
-        iconArea.Children.Add(_badges[i]);
+        corners.Children.Add(_badges[i]);
         // Corner pin (#21): on the top-left, so it never fights the badge on the top-right.
         _pinMarks[i] = new Border
         {
@@ -154,7 +174,7 @@ public partial class WheelWindow : Window
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.35 },
             Child = new Path { Width = 13, Height = 13, Stretch = Stretch.Uniform, Fill = BadgeText, Data = PinGeometry },
         };
-        iconArea.Children.Add(_pinMarks[i]);
+        corners.Children.Add(_pinMarks[i]);
         Canvas.SetLeft(_pinMarks[i], -9);
         Canvas.SetTop(_pinMarks[i], -8);
         Canvas.SetRight(_badges[i], -8);
@@ -183,13 +203,13 @@ public partial class WheelWindow : Window
     private static Point PointAt(double c, double r, double deg) =>
         new(c + r * Math.Cos(deg * Math.PI / 180), c + r * Math.Sin(deg * Math.PI / 180));
 
-    private static Geometry WedgeGeometry(double c, double startDeg, double endDeg)
+    private static Geometry WedgeGeometry(double c, double startDeg, double endDeg, double outer)
     {
         var geometry = new StreamGeometry();
         using (var ctx = geometry.Open())
         {
-            ctx.BeginFigure(PointAt(c, WheelGeometry.OuterRadius, startDeg), true, true);
-            ctx.ArcTo(PointAt(c, WheelGeometry.OuterRadius, endDeg), new Size(WheelGeometry.OuterRadius, WheelGeometry.OuterRadius),
+            ctx.BeginFigure(PointAt(c, outer, startDeg), true, true);
+            ctx.ArcTo(PointAt(c, outer, endDeg), new Size(outer, outer),
                 0, false, SweepDirection.Clockwise, true, false);
             ctx.LineTo(PointAt(c, WheelGeometry.InnerRadius, endDeg), true, false);
             ctx.ArcTo(PointAt(c, WheelGeometry.InnerRadius, startDeg), new Size(WheelGeometry.InnerRadius, WheelGeometry.InnerRadius),
@@ -199,13 +219,13 @@ public partial class WheelWindow : Window
         return geometry;
     }
 
-    private static Geometry ArcGeometry(double c, double startDeg, double endDeg)
+    private static Geometry ArcGeometry(double c, double startDeg, double endDeg, double radius)
     {
         var geometry = new StreamGeometry();
         using (var ctx = geometry.Open())
         {
-            ctx.BeginFigure(PointAt(c, ArcRadius, startDeg), false, false);
-            ctx.ArcTo(PointAt(c, ArcRadius, endDeg), new Size(ArcRadius, ArcRadius), 0, false, SweepDirection.Clockwise, true, false);
+            ctx.BeginFigure(PointAt(c, radius, startDeg), false, false);
+            ctx.ArcTo(PointAt(c, radius, endDeg), new Size(radius, radius), 0, false, SweepDirection.Clockwise, true, false);
         }
         geometry.Freeze();
         return geometry;
@@ -223,9 +243,23 @@ public partial class WheelWindow : Window
         IReadOnlyList<bool> pinned, string? pinMessage)
     {
         bool anySelected = selected >= 0 && selected < slices.Count;
-        SelectedWedge.Data = anySelected ? _wedgeShapes[selected] : null;
+        SelectedWedge.Data = anySelected ? _popWedgeShapes[selected] : null;
+        SelectedEdge.Data = anySelected ? _popEdgeShapes[selected] : null;
+        int aim = anySelected ? selected : -1;
+        bool aimChanged = aim != _lastAim; // Render runs every tick; only restart animations when the aim moved (#22)
+        bool animate = aimChanged && _lastAim != -2 && SystemParameters.ClientAreaAnimation;
+        _lastAim = aim;
         bool anyArc = currentApp >= 0 && currentApp < SliceLayout.SliceCount;
-        CurrentArc.Data = anyArc ? _arcShapes[currentApp] : null;
+        int arcPop = anyArc && currentApp == aim ? currentApp : -1;
+        if (arcPop != _lastArcPop || aimChanged)
+        {
+            // The current-app arc rides out with its slice when that slice is aimed (#22).
+            _lastArcPop = arcPop;
+            var (ax, ay) = arcPop >= 0 ? WheelGeometry.PopOffset(arcPop) : (0.0, 0.0);
+            Ease(_arcShift, TranslateTransform.XProperty, ax, animate);
+            Ease(_arcShift, TranslateTransform.YProperty, ay, animate);
+        }
+        CurrentArc.Data = anyArc ? (arcPop >= 0 ? _popArcShapes[currentApp] : _arcShapes[currentApp]) : null;
         CurrentArc.Visibility = anyArc ? Visibility.Visible : Visibility.Collapsed;
 
         for (int i = 0; i < SliceLayout.SliceCount; i++)
@@ -285,10 +319,48 @@ public partial class WheelWindow : Window
             _pinMarks[i].Visibility = showPin ? Visibility.Visible : Visibility.Collapsed;
             _pinMarks[i].Opacity = slice.Apps.Count == 0 ? 0.35 : 1; // fades with a faded pin's icon
 
+            if (aimChanged) AimContent(i, i == aim, animate);
+
             content.Measure(new Size(LabelWidth, double.PositiveInfinity));
             Canvas.SetTop(content, _contentCentreY[i] - content.DesiredSize.Height / 2);
         }
+        if (aimChanged) AimWedge(aim, animate);
         RenderCentre(shown, shownIndex, windowCount, pinMessage);
+    }
+
+    /// <summary>Moves a slice's content to (or back from) its popped position and sizes its icon (#22).</summary>
+    private void AimContent(int i, bool aimed, bool animate)
+    {
+        var (x, y) = aimed ? WheelGeometry.PopOffset(i) : (0.0, 0.0);
+        double size = SliceLook.IconSize(aimed);
+        Ease(_shifts[i], TranslateTransform.XProperty, x, animate);
+        Ease(_shifts[i], TranslateTransform.YProperty, y, animate);
+        Ease(_iconHolders[i], WidthProperty, size, animate);
+        Ease(_iconHolders[i], HeightProperty, size, animate);
+    }
+
+    /// <summary>The aimed wedge and its edge start flush with the disc and slide out; no aim hides them (#22).</summary>
+    private void AimWedge(int aim, bool animate)
+    {
+        var (x, y) = aim >= 0 ? WheelGeometry.PopOffset(aim) : (0.0, 0.0);
+        WedgeShift.BeginAnimation(TranslateTransform.XProperty, null);
+        WedgeShift.BeginAnimation(TranslateTransform.YProperty, null);
+        WedgeShift.X = animate ? 0 : x;
+        WedgeShift.Y = animate ? 0 : y;
+        Ease(WedgeShift, TranslateTransform.XProperty, x, animate);
+        Ease(WedgeShift, TranslateTransform.YProperty, y, animate);
+    }
+
+    /// <summary>Eases a property to a value over 160 ms (cubic ease-out), or sets it at once.</summary>
+    private static void Ease(IAnimatable target, DependencyProperty property, double to, bool animate)
+    {
+        if (animate)
+        {
+            target.BeginAnimation(property, new DoubleAnimation { To = to, Duration = AimDuration, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            return;
+        }
+        target.BeginAnimation(property, null);
+        ((DependencyObject)target).SetValue(property, to);
     }
 
     /// <summary>Centre preview: app name, title, thumbnail box, "‹ n / m ›", stacked and centred in the disc.</summary>

@@ -1,6 +1,6 @@
 # 0005 — Look: game-wheel feel, our own design (disc + steel blue; was dark glass + teal)
 
-- Status: active, amended 2026-12-04 three times (icon colours; disc look + steel blue; blur method — see the end)
+- Status: active, amended 2026-12-04 four times (icon colours; disc look + steel blue; blur method; crisp disc + pop-out — see the end)
 - Date: 2026-12-03
 
 ## Context
@@ -46,3 +46,12 @@ screenshots of a radial switcher):
   never-active window. A WPF dim layer (0.5, 160 ms ease-out) fades on top of it. If the call fails, or
   "Transparency effects" is off, it falls back to dim only. Trade-off: a Windows update could silently drop
   the blur; the dim keeps working.
+
+## Amendment (2026-12-04, Phase 5 ticket #22)
+
+The owner compared three refinements of the disc in the private preview
+https://claude.ai/artifact/BUzn6yk6VRHJ9Xau4d8fzb and chose a mix: option A's finish (disc lit from the top, fine rim
+highlight, steel ring round the hub, shorter and fainter dividers, 46 px icons) plus option B's pop-out (the aimed
+slice slides 10 px out with a steel glow, a bright edge and a 54 px icon, eased over 160 ms). B's dimming of the
+other icons was left out so they stay easy to recognise. The wheel window grows from 560 to 600 DIP so the pop-out
+and glow aren't clipped; the wheel itself keeps its size.
