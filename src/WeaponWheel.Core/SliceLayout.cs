@@ -8,19 +8,6 @@ public static class SliceLayout
 {
     public const int SliceCount = 8;
 
-    /// <summary>Up to 8 apps: one slice each. More: 7 single slices, then a More slice holding the rest.</summary>
-    public static IReadOnlyList<Slice<T>> Arrange<T>(IReadOnlyList<T> appsInRecentOrder)
-    {
-        if (appsInRecentOrder.Count <= SliceCount)
-            return appsInRecentOrder.Select(a => new Slice<T>(new[] { a }, false)).ToList();
-
-        var slices = appsInRecentOrder.Take(SliceCount - 1)
-            .Select(a => new Slice<T>(new[] { a }, false))
-            .ToList();
-        slices.Add(new Slice<T>(appsInRecentOrder.Skip(SliceCount - 1).ToList(), true));
-        return slices;
-    }
-
     /// <summary>Pinned + recent layout (ADR 0002). Always 8 slices.</summary>
     public static IReadOnlyList<Slice<T>> Arrange<T>(IReadOnlyList<T> appsInRecentOrder, Func<T, string?> keyOf, PinBoard pins)
     {

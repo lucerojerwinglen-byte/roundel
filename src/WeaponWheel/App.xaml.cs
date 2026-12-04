@@ -31,6 +31,7 @@ public partial class App : Application
             ContextMenuStrip = menu,
             Visible = true,
         };
+        _controller.Notice = text => _tray?.ShowBalloonTip(5000, "Weapon Wheel", text, System.Windows.Forms.ToolTipIcon.Warning);
     }
 
     private void TogglePause()

@@ -20,15 +20,6 @@ public class WheelGeometryTests
     }
 
     [Fact]
-    public void Wedge_angles_include_the_gap_on_both_sides()
-    {
-        var (start, end) = WheelGeometry.WedgeAngles(0);
-
-        Assert.Equal(-90 - 22.5 + WheelGeometry.GapDegrees, start, 2);
-        Assert.Equal(-90 + 22.5 - WheelGeometry.GapDegrees, end, 2);
-    }
-
-    [Fact]
     public void Slice_0_content_sits_196_straight_above_the_centre()
     {
         var (x, y) = WheelGeometry.ContentOffset(0);

@@ -29,8 +29,17 @@ internal sealed class WheelController : IDisposable
     private string? _frontKey; // pin key of the app in front when the wheel opened (groups[0]), for the current-app arc (#18)
     private static readonly string PinFile = System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WeaponWheel", "pins.json");
-    // shortcut: reported to trace only; upgrade = tray balloon once the tray ticket (#17) lands
+    // shortcut: reported to trace only, no balloon: the tray icon doesn't exist yet while the controller loads; upgrade = queue the message until App has created the tray.
     private PinBoard _pins = PinStore.Load(PinFile, msg => System.Diagnostics.Trace.WriteLine("WeaponWheel: " + msg));
+
+    private readonly FailureNotices _notices = new(); // once-per-kind tray balloons (#19)
+    internal Action<string>? Notice { get; set; } // set by App once the tray exists; called on the UI thread
+
+    private void Fail(FailureKind kind)
+    {
+        var text = _notices.Report(kind);
+        if (text is not null) Notice?.Invoke(text);
+    }
 
     private string? _pinMessage; // "PINNED TO SLOT n" / "UNPINNED" in the centre after a right-click (#21)
 
@@ -274,8 +283,8 @@ internal sealed class WheelController : IDisposable
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            // shortcut: reported to trace only, the pin still applies for this session; upgrade = tray balloon once #17 lands
             System.Diagnostics.Trace.WriteLine("WeaponWheel: could not save the pin file: " + ex.Message);
+            Fail(FailureKind.PinSaveFailed);
         }
 
         // Unpinning can move apps to other slices: re-arrange, and keep the selection on the same app (and window).
@@ -306,8 +315,8 @@ internal sealed class WheelController : IDisposable
         {
             // Likely cause: we run unelevated (ADR 0004), and Windows (UIPI) blocks posting to admin windows such as
             // Task Manager or an admin terminal. The window stays in the wheel, since it didn't close.
-            // shortcut: reported to trace only; upgrade = tray balloon once #17 lands
             System.Diagnostics.Trace.WriteLine($"WeaponWheel: could not ask the window to close (error {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}).");
+            Fail(FailureKind.WindowCloseRefused);
             return;
         }
 
