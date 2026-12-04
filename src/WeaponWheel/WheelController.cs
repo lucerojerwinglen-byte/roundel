@@ -71,7 +71,11 @@ internal sealed class WheelController : IDisposable
             else
             {
                 _altDown = false;
-                Queue(_gesture.AltUp(now));
+                var up = _gesture.AltUp(now);
+                // "switch" = Alt released to chosen app in front; "jump" = the same for a quick tap (no wheel).
+                if (up == GestureCommand.SwitchToSelected) Timing.Start("switch");
+                else if (up == GestureCommand.JumpToLast) Timing.Start("jump");
+                Queue(up);
             }
             return false; // Alt itself always passes through, or it would get "stuck".
         }
@@ -93,6 +97,8 @@ internal sealed class WheelController : IDisposable
                 var cmd = _gesture.Tab(now, shift);
                 if (!wasActive && _gesture.IsActive)
                 {
+                    Timing.Start("open");      // first Tab to wheel on screen (includes the 150 ms hold, by design)
+                    Timing.Start("open-wait"); // first Tab to the moment we start opening (hold + timer tick + a busy UI thread)
                     // The app in front saw "Alt down" but not Tab. Without this fake key,
                     // releasing Alt would open its menu bar.
                     Native.SendDummyKey();
@@ -198,6 +204,8 @@ internal sealed class WheelController : IDisposable
         switch (cmd)
         {
             case GestureCommand.OpenWheel:
+                Timing.Stop("open-wait");
+                Timing.Start("open-work"); // the real cost of opening: list windows, draw, show
                 var groups = WindowList.GroupByApp(WindowList.Snapshot(_wheel.Handle));
                 _groups = groups;
                 _frontKey = groups.Count > 0 ? PinKey(groups[0]) : null;
@@ -213,6 +221,9 @@ internal sealed class WheelController : IDisposable
                 _backdrop.FadeInOn(_aimOrigin);
                 _wheel.ShowCentredOn(_aimOrigin);
                 _mouseHook ??= new MouseHook(OnMouseWheel, OnRightDown, OnMiddleDown, OnPendingUpSwallowed); // we're on the UI thread here
+                if (Timing.Enabled)
+                    // Background priority runs after layout and render work are done: our nearest stand-in for "first frame on screen".
+                    _ui.BeginInvoke(DispatcherPriority.Background, new Action(() => { Timing.Stop("open-work"); Timing.Stop("open"); }));
                 break;
 
             case GestureCommand.StepNext:
@@ -243,12 +254,14 @@ internal sealed class WheelController : IDisposable
                 // shortcut: Snapshot also looks up exe paths a quick tap doesn't use (<1 ms); upgrade = look up paths lazily in AppIcons if quick tap ever feels slow.
                 var windows = WindowList.Snapshot(_wheel.Handle);
                 if (windows.Count > 1) SwitchTo(windows[1].Handle);
+                Timing.Stop("jump");
                 break;
 
             case GestureCommand.SwitchToSelected:
                 Close();
                 var shown = ShownWindow();
                 if (shown is not null) SwitchTo(shown.Handle);
+                Timing.Stop("switch");
                 break;
 
             case GestureCommand.Cancel:
