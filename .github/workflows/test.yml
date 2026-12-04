@@ -18,3 +18,28 @@ jobs:
           dotnet-version: 8.0.x
       - name: Test
         run: dotnet test
+      - name: Publish self-contained (#47)
+        run: dotnet publish src/WeaponWheel/WeaponWheel.csproj -p:PublishProfile=win-x64
+      - name: Check the publish folder has Roundel and its own .NET runtime (#47)
+        shell: pwsh
+        run: |
+          foreach ($f in 'publish/Roundel.exe', 'publish/hostfxr.dll', 'publish/coreclr.dll') {
+            if (-not (Test-Path $f)) { Write-Error "missing $f"; exit 1 }
+          }
+          $mb = [math]::Round((Get-ChildItem publish -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+          "publish/ is $mb MB"
+      - name: Build the installer with Inno Setup (#48)
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { Write-Error "ISCC.exe (Inno Setup 6) not found on this runner"; exit 1 }
+          & $iscc installer\Roundel.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Keep the installer as a download on this run (#48)
+        uses: actions/upload-artifact@v7
+        with:
+          name: RoundelSetup
+          path: dist/RoundelSetup-*.exe
+          if-no-files-found: error
+          retention-days: 3  # private repo: keep artifact storage small (about 49 MB per run)

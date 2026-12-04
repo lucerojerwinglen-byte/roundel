@@ -17,6 +17,7 @@
     <AssemblyName>Roundel</AssemblyName> <!-- the built file is Roundel.exe (ADR 0007, #32) -->
     <Product>Roundel</Product>
     <Company>Roundel</Company>
+    <Version>1.0.0</Version>
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

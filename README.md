@@ -3,7 +3,25 @@
 A radial Alt+Tab for Windows. Hold Alt+Tab and your open apps appear as a wheel: Tab, scroll or hover to pick,
 release Alt to switch. A quick tap still jumps to your last window.
 
-*This README is short for now; install steps arrive with the first release.*
+## Install
+
+1. Download `RoundelSetup-1.0.0.exe` from [Releases](../../releases).
+2. Open it. Windows says "Windows protected your PC" because the installer isn't code-signed:
+   click **More info**, then **Run anyway**.
+3. Click through. No admin rights needed. "Start Roundel when Windows starts" is ticked; untick it if you prefer.
+
+Works on Windows 10 and 11 (64-bit). No .NET install needed.
+
+## Use
+
+- Hold **Alt+Tab**, pick an app (Tab, scroll or hover), release **Alt** to switch.
+- While the wheel is open: **Q / E** step through that app's windows, **W** or middle-click closes the window shown,
+  right-click pins or unpins an app, **Esc** cancels.
+- The tray icon has **Pause** and **Quit**.
+
+## Uninstall
+
+Settings → Apps → Roundel → Uninstall. It closes Roundel first and removes the startup shortcut.
 
 ## Safety
 
