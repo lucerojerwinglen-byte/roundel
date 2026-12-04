@@ -52,6 +52,33 @@ internal sealed class WheelController : IDisposable
         new System.Windows.Interop.WindowInteropHelper(_wheel).Owner = _backdrop.Handle;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(15), DispatcherPriority.Input, OnTick, _ui);
         _hook = new KeyboardHook(OnKey);
+        // Once the app is idle: draw the wheel offscreen one time so the first Alt+Tab isn't the slow one (#36).
+        _ui.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(WarmUp));
+    }
+
+    private void WarmUp()
+    {
+        if (_gesture.IsActive) return; // the user is already using it; the real open does the work
+        Timing.Start("warm-up");
+        try
+        {
+            var groups = WindowList.GroupByApp(WindowList.Snapshot(_wheel.Handle));
+            _groups = groups;
+            _frontKey = groups.Count > 0 ? PinKey(groups[0]) : null;
+            ArrangeSlices();
+            _selection = new WheelSelection(_sliceWindows.Select(w => w.Count).ToList(), Math.Max(0, _sliceWindows.FindIndex(w => w.Count > 0)));
+            _wheel.WarmUp(Render);
+        }
+        catch (Exception ex)
+        {
+            // A warm-up is only an optimisation: whatever goes wrong here, the first real open simply does the work itself.
+            System.Diagnostics.Trace.WriteLine("Roundel: warm-up failed: " + ex.Message);
+        }
+        finally
+        {
+            _selection = null;
+        }
+        Timing.Stop("warm-up");
     }
 
     // Runs inside the hook: must stay fast. Returns true to swallow the key.
@@ -95,7 +122,7 @@ internal sealed class WheelController : IDisposable
                 var cmd = _gesture.Tab(now, shift);
                 if (!wasActive && _gesture.IsActive)
                 {
-                    Timing.Start("open");      // first Tab to wheel on screen (includes the 150 ms hold, by design)
+                    Timing.Start("open");      // first Tab to wheel on screen (includes the 100 ms hold, by design)
                     Timing.Start("open-wait"); // first Tab to the moment we start opening (hold + timer tick + a busy UI thread)
                     // The app in front saw "Alt down" but not Tab. Without this fake key,
                     // releasing Alt would open its menu bar.

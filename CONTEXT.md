@@ -36,7 +36,7 @@ is open (the scroll wheel steps between apps instead, #35); wraps at the ends. C
 The Alt / Tab / Esc key sequence and what it means (quick tap, open wheel, step, switch, cancel). Code: `AltTabGesture`.
 
 **Quick tap**:
-Alt+Tab pressed and released within 150 ms: switches to the last window without showing the wheel.
+Alt+Tab pressed and released within 100 ms: switches to the last window without showing the wheel.
 
 **Aim**:
 Picking a slice by mouse direction, measured from the **aim origin** (where the cursor was when

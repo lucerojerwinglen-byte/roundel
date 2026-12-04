@@ -412,6 +412,19 @@ public partial class WheelWindow : Window
     }
 
     /// <summary>Sets the start state of the open animation (hidden, slightly small) before the window is shown.</summary>
+    /// <summary>Runs one full draw while the window is parked offscreen and then hides it again (#36).
+    /// The first real open used to pay for creating the window's native handle, loading WPF's drawing code and compiling ours
+    /// (up to ~180 ms); doing it once at startup, while idle, moves that cost out of the first Alt+Tab.</summary>
+    internal void WarmUp(Action render)
+    {
+        PrepareOpenAnimation();
+        Show(); // still at Left/Top = -10000 from the XAML, so nothing is visible
+        render();
+        UpdateLayout();
+        Hide();
+        _lastAim = _lastArcPop = -2; // the warm-up's draw must not count as "the previous aim" for the first real open
+    }
+
     private void PrepareOpenAnimation()
     {
         Root.BeginAnimation(OpacityProperty, null);

@@ -5,9 +5,9 @@
 
 ## Decision
 
-- **Open:** hold Alt and press Tab. After 150 ms, or a second Tab, the wheel opens in the centre of
+- **Open:** hold Alt and press Tab. After 100 ms (150 ms until #36), or a second Tab, the wheel opens in the centre of
   the monitor the mouse is on.
-- **Quick tap:** release Alt within 150 ms and you jump to the last window, with no wheel.
+- **Quick tap:** release Alt within 100 ms and you jump to the last window, with no wheel.
 - **Aim:** hover. The slice under the cursor is selected (amended in #35; before, aiming was the mouse
   direction from where the cursor was at open, with a 25 px dead zone). Only the ring of slices counts:
   over the centre hub or outside the circle the mouse is ignored, so a mouse resting elsewhere on screen
