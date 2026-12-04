@@ -45,7 +45,7 @@ Release, win-x64, folder, not trimmed), measured 2026-12-04:
 |---|---|---|
 | `publish/` folder (what gets installed) | 160 MB (162 MB on disk) | 466 |
 | of which: 13 framework language folders (`de/`, `ja/`, …) | 16 MB | |
-| Installer `RoundelSetup-1.0.0.exe` (compressed) | TODO (#48) | 1 |
+| Installer `RoundelSetup-1.0.0.exe` (the download, lzma2) | 49 MB | 1 |
 
 - Above ADR 0007's 70-150 MB guess. The biggest parts are WPF and WinForms themselves
   (PresentationFramework 16 MB, System.Windows.Forms 13 MB, the .NET core library 13 MB).
