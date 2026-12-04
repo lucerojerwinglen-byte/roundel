@@ -17,7 +17,7 @@ Change a folder line and you change what the guard allows.
 - Before building: stop `Roundel.exe` if it runs (`Stop-Process -Name Roundel`), or the build fails on a locked file.
 - Test folders: tests/
 - Frontend folders: src/WeaponWheel/
-- Backend folders: src/WeaponWheel.Core/, src/WeaponWheel/
+- Backend folders: src/WeaponWheel.Core/, src/WeaponWheel/, installer/
 - Preview folder: docs/previews/
 - CI runner: windows-latest
 

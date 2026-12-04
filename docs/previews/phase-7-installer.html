@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roundel installer walkthrough</title>
+<style>
+:root{--accent:#3B6EA5;--ink:#1F2937;--mute:#6B7280;--line:#D9DEE5;--bg:#EEF1F5;--ease:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:28px 16px}
+.top{width:100%;max-width:700px;display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.count{font-weight:600}
+.dots{display:flex;gap:6px}
+.dots i{width:22px;height:4px;border-radius:2px;background:var(--line);transition:background .2s}
+.dots i.on{background:var(--accent)}
+.caption{width:100%;max-width:700px;font-size:18px;font-weight:600;margin:10px 0 18px;min-height:27px}
+.stage{width:100%;max-width:700px;min-height:430px;display:flex;align-items:center;justify-content:center}
+.scene{display:none;width:100%;justify-content:center}
+.scene.on{display:flex;animation:in .22s var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+/* windows */
+.win{background:#fff;border:1px solid #C5CBD3;border-radius:8px;box-shadow:0 12px 32px rgba(31,41,55,.16);overflow:hidden;width:100%;max-width:560px}
+.tb{height:32px;display:flex;align-items:center;padding:0 12px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line);background:#F7F8FA}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+.hd b{display:block;font-size:15px}.hd span{font-size:12.5px;color:var(--mute)}
+.bd{padding:22px 24px;min-height:190px;font-size:14px}
+.ft{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:#F7F8FA}
+.b{font:inherit;font-size:13.5px;padding:6px 18px;border:1px solid #B8BFC9;background:#fff;border-radius:4px;color:var(--ink);cursor:default;transition:transform .15s var(--ease)}
+.b:disabled{color:#A0A7B1;background:#F1F3F6}
+.b:active:not(:disabled){transform:scale(.97)}
+.b.go{cursor:pointer}
+.pulse{border-color:var(--accent);cursor:pointer;animation:pulse 1.4s ease-out infinite;position:relative}
+.b.pulse{background:var(--accent);color:#fff}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(59,110,165,.55)}100%{box-shadow:0 0 0 11px rgba(59,110,165,0)}}
+.chk{display:flex;gap:10px;align-items:center;font-size:14px;cursor:pointer;margin-top:14px}
+.chk input{width:17px;height:17px;accent-color:var(--accent)}
+.bar{height:14px;border:1px solid #B8BFC9;border-radius:3px;margin-top:18px;overflow:hidden;background:#fff}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.muted{color:var(--mute)}
+/* warning card */
+.warn{max-width:440px;border:1px dashed #9AA3AF;border-radius:10px;background:#fff;padding:0;overflow:hidden}
+.warn .lab{font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);padding:8px 16px;background:#F7F8FA;border-bottom:1px solid var(--line)}
+.warn .in{padding:20px 22px}
+.warn h3{margin:0 0 6px;font-size:18px}
+.warn .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;min-height:34px}
+.link{font:inherit;font-size:13.5px;color:var(--accent);background:none;border:0;padding:6px 4px;text-decoration:underline;cursor:default;margin-right:auto}
+.link.pulse{background:none;color:var(--accent);border-radius:4px}
+.file{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:13px;padding:8px 10px;background:#F7F8FA;border-radius:6px}
+/* tray */
+.desk{width:100%;max-width:560px;height:260px;border-radius:8px;background:#DDE3EA;position:relative;border:1px solid #C5CBD3;overflow:hidden}
+.task{position:absolute;left:0;right:0;bottom:0;height:46px;background:#F7F8FA;border-top:1px solid #C5CBD3;display:flex;justify-content:flex-end;align-items:center;gap:14px;padding:0 16px;font-size:12px;color:var(--mute)}
+.trayicon{position:relative;display:flex}
+.tip{position:absolute;bottom:40px;right:-8px;background:var(--ink);color:#fff;font-size:12px;padding:6px 10px;border-radius:4px;white-space:nowrap}
+.tray-ring{position:absolute;inset:-7px;border-radius:9px;border:2px solid var(--accent);animation:pulse 1.4s ease-out infinite}
+.keys{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:8px;align-items:center;color:var(--mute)}
+kbd{font:600 14px "Segoe UI";background:#fff;border:1px solid #B8BFC9;border-bottom-width:3px;border-radius:6px;padding:6px 14px;color:var(--ink)}
+/* settings */
+.row{display:flex;align-items:center;gap:12px;padding:12px 12px;border-bottom:1px solid var(--line)}
+.row .n{flex:1}.row small{display:block;color:var(--mute);font-size:12px}
+.crumb{font-size:12.5px;color:var(--mute);margin-bottom:6px}
+.done{display:flex;gap:12px;align-items:center;font-size:15px;font-weight:600}
+/* walkthrough nav */
+.nav{width:100%;max-width:700px;display:flex;justify-content:space-between;margin-top:18px}
+.nav button{font:inherit;font-weight:600;padding:9px 22px;border-radius:6px;border:1px solid #B8BFC9;background:#fff;color:var(--ink);cursor:pointer;transition:transform .15s var(--ease)}
+.nav button:active:not(:disabled){transform:scale(.97)}
+.nav button:disabled{opacity:.4;cursor:default}
+.nav .next{background:var(--ink);border-color:var(--ink);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.pulse,.tray-ring{animation:none;box-shadow:0 0 0 3px rgba(59,110,165,.45)}.scene.on{animation:none}}
+</style>
+</head>
+<body>
+<div class="top"><div class="count" id="count"></div><div class="dots" id="dots"></div></div>
+<div class="caption" id="cap"></div>
+
+<div class="stage">
+
+<!-- 1 -->
+<section class="scene" data-s="1">
+  <div class="warn">
+    <div class="lab">Windows warning (looks like this)</div>
+    <div class="in">
+      <h3>Windows protected your PC</h3>
+      <div id="w1"><div class="muted">Windows doesn't recognise this app, so it stopped it from starting.</div></div>
+      <div id="w2" hidden>
+        <div class="file"><svg width="28" height="28" data-icon></svg><div><b>RoundelSetup-1.0.0.exe</b><br><span class="muted">Publisher: Unknown publisher</span></div></div>
+      </div>
+      <div class="acts">
+        <button class="link pulse" id="more">More info</button>
+        <button class="b" id="run" hidden>Run anyway</button>
+        <button class="b" disabled>Don't run</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="scene" data-s="2">
+  <div class="win">
+    <div class="tb">Setup - Roundel</div>
+    <div class="hd"><div><b>Select Additional Tasks</b><span>Which additional tasks should be performed?</span></div><svg width="40" height="40" data-icon></svg></div>
+    <div class="bd">
+      <label class="chk"><input type="checkbox" checked> Start Roundel when Windows starts</label>
+    </div>
+    <div class="ft"><button class="b" disabled>Back</button><button class="b pulse" data-adv>Next</button><button class="b">Cancel</button></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="scene" data-s="3">
+  <div class="win">
+    <div class="tb">Setup - Roundel</div>
+    <div class="hd"><div id="h3"><b>Ready to Install</b><span>Setup is ready to install Roundel on your computer.</span></div><svg width="40" height="40" data-icon></svg></div>
+    <div class="bd"><div id="p3a">Click Install to continue.</div>
+      <div id="p3b" hidden><div class="muted">Installing...</div><div class="bar"><i id="fill"></i></div></div></div>
+    <div class="ft"><button class="b" disabled>Back</button><button class="b pulse" id="install">Install</button><button class="b">Cancel</button></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="scene" data-s="4">
+  <div class="win">
+    <div class="tb">Setup - Roundel</div>
+    <div class="hd"><div><b>Setup complete</b><span>Roundel is installed.</span></div><svg width="40" height="40" data-icon></svg></div>
+    <div class="bd"><label class="chk"><input type="checkbox" checked> Launch Roundel</label></div>
+    <div class="ft"><button class="b pulse" data-adv>Finish</button></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="scene" data-s="5">
+  <div class="desk">
+    <div class="keys"><kbd>Alt</kbd>+<kbd>Tab</kbd></div>
+    <div class="task"><span>^</span>
+      <span class="trayicon"><span class="tray-ring"></span><svg width="22" height="22" data-icon></svg><span class="tip">Roundel</span></span>
+      <span>12:40</span></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="scene" data-s="6">
+  <div class="win">
+    <div class="tb">Settings</div>
+    <div class="bd" style="min-height:230px">
+      <div id="u1">
+        <div class="crumb">Settings &gt; Apps &gt; Installed apps</div>
+        <div class="row"><div class="n">Calculator<small>Microsoft</small></div></div>
+        <div class="row"><svg width="30" height="30" data-icon></svg><div class="n"><b>Roundel</b><small>1.0.0</small></div><button class="b pulse" id="unin">Uninstall</button></div>
+        <div class="row"><div class="n">Notepad<small>Microsoft</small></div></div>
+      </div>
+      <div id="u2" hidden>
+        <div class="done" style="margin-top:34px"><svg width="40" height="40" data-icon></svg><div>Roundel is removed.<div class="muted" style="font-weight:400;font-size:13.5px">It was closed first. The startup shortcut is gone too.</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<div class="nav"><button id="back">Back</button><button id="next" class="next">Next</button></div>
+
+<script>
+const caps=[
+ ["Windows warns because Roundel isn't code-signed. Click More info, then Run anyway.","Click More info"],
+ ["No admin prompt. This installs for you only. Start with Windows is on by default.",""],
+ ["Click Install.",""],
+ ["Done. Roundel can open straight away.",""],
+ ["Roundel is running in the tray. Hold Alt+Tab to open the wheel.",""],
+ ["To remove it: Settings, Apps, Roundel, Uninstall. A running Roundel is closed first.",""]
+];
+function icon(svg){
+  const cx=32,cy=32,ri=10,ro=24,half=19,P=(r,a)=>[cx+r*Math.sin(a*Math.PI/180),cy-r*Math.cos(a*Math.PI/180)];
+  let d='<rect width="64" height="64" rx="14" fill="#1F2937"/>';
+  for(let k=0;k<8;k++){
+    const c=k*45,a0=c-half,a1=c+half,lit=k===1,off=lit?3:0;
+    const [x1,y1]=P(ro,a0),[x2,y2]=P(ro,a1),[x3,y3]=P(ri,a1),[x4,y4]=P(ri,a0);
+    const tx=off*Math.sin(c*Math.PI/180),ty=-off*Math.cos(c*Math.PI/180);
+    d+=`<path transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)})" fill="${lit?'#3B6EA5':'#E5E9EF'}" d="M${x1} ${y1}A${ro} ${ro} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${ri} ${ri} 0 0 0 ${x4} ${y4}Z"/>`;
+  }
+  svg.setAttribute('viewBox','0 0 64 64');svg.innerHTML=d;
+}
+document.querySelectorAll('[data-icon]').forEach(icon);
+
+const $=id=>document.getElementById(id),scenes=[...document.querySelectorAll('.scene')];
+let step=1,timer=null;
+$('dots').innerHTML=caps.map(()=>'<i></i>').join('');
+function reset(){
+  clearTimeout(timer);
+  $('w1').hidden=false;$('w2').hidden=true;$('more').hidden=false;$('run').hidden=true;
+  $('p3a').hidden=false;$('p3b').hidden=true;$('fill').style.transition='none';$('fill').style.width='0';
+  $('install').hidden=false;$('install').className='b pulse';
+  $('u1').hidden=false;$('u2').hidden=true;
+}
+function show(n){
+  step=Math.max(1,Math.min(6,n));reset();
+  scenes.forEach(s=>s.classList.toggle('on',+s.dataset.s===step));
+  $('count').textContent='Step '+step+' of 6';
+  [...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i<step));
+  $('cap').textContent=caps[step-1][0];
+  $('back').disabled=step===1;
+  $('next').textContent=step===6?'Start over':'Next';
+}
+const go=()=>show(step+1);
+function more(){$('w1').hidden=true;$('w2').hidden=false;$('more').hidden=true;$('run').hidden=false;$('run').className='b pulse';}
+function install(){
+  $('p3a').hidden=true;$('p3b').hidden=false;$('install').className='b';$('install').disabled=true;
+  const f=$('fill');f.style.transition='none';f.style.width='0';f.offsetWidth;
+  f.style.transition='width 1.6s cubic-bezier(.4,0,.2,1)';f.style.width='100%';
+  timer=setTimeout(()=>{$('install').disabled=false;go()},1900);
+}
+function uninstall(){$('u1').hidden=true;$('u2').hidden=false;}
+$('more').onclick=more;$('run').onclick=go;$('install').onclick=install;$('unin').onclick=uninstall;
+document.querySelectorAll('[data-adv]').forEach(b=>b.onclick=go);
+$('back').onclick=()=>show(step-1);
+$('next').onclick=()=>{
+  if(step===6){show(1);return}
+  if(step===1&&!$('more').hidden){more();return}
+  if(step===3){clearTimeout(timer);$('install').disabled=false;go();return}
+  go();
+};
+show(1);
+</script>
+</body>
+</html>
