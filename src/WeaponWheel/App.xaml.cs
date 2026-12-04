@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using WeaponWheel.Core;
 
 namespace WeaponWheel;
 
@@ -26,11 +27,11 @@ public partial class App : Application
         _tray = new System.Windows.Forms.NotifyIcon
         {
             Icon = LoadTrayIcon(),
-            Text = "Weapon Wheel",
+            Text = AppInfo.TrayText(paused: false),
             ContextMenuStrip = menu,
             Visible = true,
         };
-        _controller.Notice = text => _tray?.ShowBalloonTip(5000, "Weapon Wheel", text, System.Windows.Forms.ToolTipIcon.Warning);
+        _controller.Notice = text => _tray?.ShowBalloonTip(5000, AppInfo.Name, text, System.Windows.Forms.ToolTipIcon.Warning);
     }
 
     /// <summary>The Roundel icon (#30), at the size the tray wants (16 px at 100% scaling).
@@ -55,7 +56,7 @@ public partial class App : Application
         if (_controller is null || _tray is null || _pauseItem is null) return;
         _controller.SetPaused(!_controller.IsPaused);
         _pauseItem.Text = _controller.IsPaused ? "Resume" : "Pause";
-        _tray.Text = _controller.IsPaused ? "Weapon Wheel (paused)" : "Weapon Wheel";
+        _tray.Text = AppInfo.TrayText(_controller.IsPaused);
     }
 
     private void Quit()

@@ -13,7 +13,7 @@ Rules:
 - Never run git. Never add a NuGet package. If you think one is needed, stop and say why.
 - Follow `docs/agents/senior-loop.md` ("Scope" and "Smallest change that fully works") and the ADRs the orchestrator names.
   Put pure logic in `WeaponWheel.Core`, not the WPF project.
-- Stop `WeaponWheel.exe` before building (the file is locked while it runs).
+- Stop `Roundel.exe` before building (the file is locked while it runs).
 - Build and test with `"/c/Program Files/dotnet/dotnet.exe" build` / `test`.
 - Two failed attempts at the same failure: stop and report your hypothesis instead of a third patch.
 

@@ -22,12 +22,12 @@ subagents in `.claude/agents/` as set out in `docs/agents/orchestrator.md` (ADR 
 
 - Build: `dotnet build`
 - Test: `dotnet test` (xUnit, pure logic in `src/WeaponWheel.Core`)
-- Run: `src/WeaponWheel/bin/Debug/net8.0-windows/WeaponWheel.exe` (sits in the background; catches Alt+Tab)
-- Stop: tray icon → Quit, or `Stop-Process -Name WeaponWheel` (PowerShell).
+- Run: `src/WeaponWheel/bin/Debug/net8.0-windows/Roundel.exe` (sits in the background; catches Alt+Tab)
+- Stop: tray icon → Quit, or `Stop-Process -Name Roundel` (PowerShell).
 - Lint: TODO: none set up.
 
 ## Gotchas
 
 - Windows **Smart App Control** blocks every locally built DLL/exe (`0x800711C7`). It must be Off
   on the dev PC. It can be switched back On without a reset.
-- Rebuilding while `WeaponWheel.exe` runs fails (file locked): stop it first.
+- Rebuilding while `Roundel.exe` runs fails (file locked): stop it first.
