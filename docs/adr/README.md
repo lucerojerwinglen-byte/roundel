@@ -13,3 +13,4 @@ read both); **RETIRED by NNNN** (the feature it decided is gone); **SUPERSEDED b
 - [0006](0006-orchestrator-and-helpers.md) — Main session orchestrates helper subagents; work in phases — amended by 0008
 - [0007](0007-product-name-roundel-and-distribution.md) — Product name Roundel; public free download as a self-contained Inno Setup installer, unsigned; icon = sliced disc + one accent — active
 - [0008](0008-adopt-master-playbook.md) — Adopt master playbook: two stops, frontend\/backend builders, folder guard, CI — active
+- [0009](0009-per-user-installer-and-folder-publish.md) — Per-user installer (no admin), startup by shortcut, English-only folder publish, pins kept on uninstall — active
