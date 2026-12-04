@@ -14,6 +14,9 @@
     <!-- WPF host; WinForms only for NotifyIcon; DPI awareness (PerMonitorV2) stays in app.manifest, which WPF needs -->
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <OutputType>WinExe</OutputType>
+    <AssemblyName>Roundel</AssemblyName> <!-- the built file is Roundel.exe (ADR 0007, #32) -->
+    <Product>Roundel</Product>
+    <Company>Roundel</Company>
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

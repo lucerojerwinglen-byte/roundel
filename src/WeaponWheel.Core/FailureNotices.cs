@@ -12,9 +12,9 @@ public sealed class FailureNotices
         if (!_reported.Add(kind)) return null;
         return kind switch
         {
-            FailureKind.PinSaveFailed => "Couldn't save your pins. They work until you restart Weapon Wheel.",
+            FailureKind.PinSaveFailed => $"Couldn't save your pins. They work until you restart {AppInfo.Name}.",
             FailureKind.WindowCloseRefused => "Couldn't close that window. It may be running as administrator.",
-            _ => "Something went wrong in Weapon Wheel."
+            _ => $"Something went wrong in {AppInfo.Name}."
         };
     }
 }
