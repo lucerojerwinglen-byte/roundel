@@ -32,6 +32,8 @@ internal sealed class WheelController : IDisposable
     // shortcut: reported to trace only; upgrade = tray balloon once the tray ticket (#17) lands
     private PinBoard _pins = PinStore.Load(PinFile, msg => System.Diagnostics.Trace.WriteLine("WeaponWheel: " + msg));
 
+    private string? _pinMessage; // "PINNED TO SLOT n" / "UNPINNED" in the centre after a right-click (#21)
+
     private Native.POINT _aimOrigin, _lastCursor;
 
     public WheelController()
@@ -182,6 +184,8 @@ internal sealed class WheelController : IDisposable
 
     private void Handle(GestureCommand cmd)
     {
+        // None comes every tick and must not clear the message; TogglePin sets it. Any other action clears it (#21).
+        if (cmd is not (GestureCommand.None or GestureCommand.TogglePin)) _pinMessage = null;
         switch (cmd)
         {
             case GestureCommand.OpenWheel:
@@ -276,6 +280,7 @@ internal sealed class WheelController : IDisposable
 
         // Unpinning can move apps to other slices: re-arrange, and keep the selection on the same app (and window).
         ArrangeSlices();
+        _pinMessage = PinMark.Message(_pins.Pins.ContainsKey(at), at);
         // A faded or empty slice has no app to follow: the selection stays on the same index.
         int now = at;
         if (app is not null)
@@ -353,6 +358,7 @@ internal sealed class WheelController : IDisposable
         if (pick != _selection.Slice && pick < _slices.Count)
         {
             _selection.SelectSlice(pick);
+            _pinMessage = null;
             Render();
         }
     }
@@ -367,7 +373,8 @@ internal sealed class WheelController : IDisposable
         var shown = ShownWindow();
         int index = shown is null ? 0 : _selection!.Window;
         int count = shown is null ? 0 : _sliceWindows[_selection!.Slice].Count;
-        _wheel.Render(_slices, _selection?.Slice ?? -1, SlotLabel.CurrentAppSlice(_slices, PinKey, _frontKey), shown, index, count);
+        var pinned = Enumerable.Range(0, _slices.Count).Select(i => PinMark.Shows(_pins, _slices, i)).ToList();
+        _wheel.Render(_slices, _selection?.Slice ?? -1, SlotLabel.CurrentAppSlice(_slices, PinKey, _frontKey), shown, index, count, pinned, _pinMessage);
     }
 
     // Runs inside the mouse hook once a right- or middle-button up it was waiting for is swallowed.
@@ -378,6 +385,7 @@ internal sealed class WheelController : IDisposable
 
     private void Close()
     {
+        _pinMessage = null;
         // Alt released while the right or middle button is still down: keep the hook so it swallows that button up,
         // or the app under the cursor would react to it (context menu, middle-click). OnPendingUpSwallowed removes it after.
         if (_mouseHook?.PendingUp != true) RemoveMouseHook();

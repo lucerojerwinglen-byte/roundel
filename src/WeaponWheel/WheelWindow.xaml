@@ -47,6 +47,16 @@
              separate small window placed over the box (LiveThumbnail). -->
         <Canvas Width="560" Height="560" IsHitTestVisible="False">
             <StackPanel x:Name="CentreStack" Width="240">
+                <!-- Pin message pill (#21): "PINNED TO SLOT n" / "UNPINNED", shown briefly after a right-click. -->
+                <Border x:Name="PinPill" CornerRadius="999" Background="#1FFFFFFF" Padding="10,4" Margin="0,0,0,8"
+                        HorizontalAlignment="Center" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Width="12" Height="12" Stretch="Uniform" Fill="White" VerticalAlignment="Center"
+                              Data="M8 2h8l-1.5 2.5V10l3.5 3.5V16H6v-2.5L9.5 10V4.5z M11 16h2v5.5L12 23l-1-1.5z" />
+                        <TextBlock x:Name="PinText" Margin="6,0,0,0" Foreground="White" FontSize="13"
+                                   FontFamily="Bahnschrift, Segoe UI" FontStretch="Condensed" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
                 <TextBlock x:Name="CentreName" HorizontalAlignment="Center" FontSize="30"
                            FontFamily="Bahnschrift, Segoe UI" FontStretch="Condensed" FontWeight="SemiBold"
                            Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" MaxWidth="230" />

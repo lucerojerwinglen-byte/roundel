@@ -37,10 +37,13 @@ public partial class WheelWindow : Window
     private readonly Border[] _placeholders = new Border[8];
     private readonly TextBlock[] _moreGlyphs = new TextBlock[8];
     private readonly Border[] _badges = new Border[8];
+    private readonly Border[] _pinMarks = new Border[8]; // corner pin on pinned slices (#21)
     private readonly TextBlock[] _badgeTexts = new TextBlock[8];
     private readonly TextBlock[] _numbers = new TextBlock[8]; // "3 / 7" under the icon
     private readonly Run[] _numberMain = new Run[8], _numberRest = new Run[8];
     private readonly double[] _contentCentreY = new double[8];
+
+    private static readonly Geometry PinGeometry = Geometry.Parse("M8 2h8l-1.5 2.5V10l3.5 3.5V16H6v-2.5L9.5 10V4.5z M11 16h2v5.5L12 23l-1-1.5z");
 
     private static Brush Frozen(string hex)
     {
@@ -140,6 +143,20 @@ public partial class WheelWindow : Window
         var iconArea = new Canvas { Width = IconSize, Height = IconSize, HorizontalAlignment = HorizontalAlignment.Center };
         iconArea.Children.Add(iconBox);
         iconArea.Children.Add(_badges[i]);
+        // Corner pin (#21): on the top-left, so it never fights the badge on the top-right.
+        _pinMarks[i] = new Border
+        {
+            Width = 20,
+            Height = 20,
+            CornerRadius = new CornerRadius(10),
+            Background = BadgeFill,
+            Visibility = Visibility.Collapsed,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.35 },
+            Child = new Path { Width = 13, Height = 13, Stretch = Stretch.Uniform, Fill = BadgeText, Data = PinGeometry },
+        };
+        iconArea.Children.Add(_pinMarks[i]);
+        Canvas.SetLeft(_pinMarks[i], -9);
+        Canvas.SetTop(_pinMarks[i], -8);
         Canvas.SetRight(_badges[i], -8);
         Canvas.SetTop(_badges[i], -7);
 
@@ -200,7 +217,10 @@ public partial class WheelWindow : Window
     /// <param name="shown">The window currently shown in the selected slice (Q/E and scroll change it), or null.</param>
     /// <param name="shownIndex">Its 0-based position among the slice's windows.</param>
     /// <param name="windowCount">How many windows the selected slice has.</param>
-    internal void Render(IReadOnlyList<Slice<AppGroup>> slices, int selected, int currentApp, AppWindow? shown, int shownIndex, int windowCount)
+    /// <param name="pinned">Per slice, whether to draw the corner pin (PinMark.Shows).</param>
+    /// <param name="pinMessage">"PINNED TO SLOT n" / "UNPINNED" for the pill in the centre, or null.</param>
+    internal void Render(IReadOnlyList<Slice<AppGroup>> slices, int selected, int currentApp, AppWindow? shown, int shownIndex, int windowCount,
+        IReadOnlyList<bool> pinned, string? pinMessage)
     {
         bool anySelected = selected >= 0 && selected < slices.Count;
         SelectedWedge.Data = anySelected ? _wedgeShapes[selected] : null;
@@ -261,15 +281,22 @@ public partial class WheelWindow : Window
                 _badgeTexts[i].Text = badge;
             }
 
+            bool showPin = i < pinned.Count && pinned[i];
+            _pinMarks[i].Visibility = showPin ? Visibility.Visible : Visibility.Collapsed;
+            _pinMarks[i].Opacity = slice.Apps.Count == 0 ? 0.35 : 1; // fades with a faded pin's icon
+
             content.Measure(new Size(LabelWidth, double.PositiveInfinity));
             Canvas.SetTop(content, _contentCentreY[i] - content.DesiredSize.Height / 2);
         }
-        RenderCentre(shown, shownIndex, windowCount);
+        RenderCentre(shown, shownIndex, windowCount, pinMessage);
     }
 
     /// <summary>Centre preview: app name, title, thumbnail box, "‹ n / m ›", stacked and centred in the disc.</summary>
-    private void RenderCentre(AppWindow? shown, int shownIndex, int windowCount)
+    private void RenderCentre(AppWindow? shown, int shownIndex, int windowCount, string? pinMessage)
     {
+        bool hasPill = !string.IsNullOrEmpty(pinMessage);
+        PinText.Text = pinMessage ?? "";
+        PinPill.Visibility = hasPill ? Visibility.Visible : Visibility.Collapsed;
         var hasShown = shown is null ? Visibility.Collapsed : Visibility.Visible;
         // The shown window's own app, so the More slice names the real app instead of "More".
         // shortcut: no letter-spacing (the preview has 0.3 px on the name, 1 px on "‹ n / m ›"; WPF TextBlock has none); upgrade = draw with FormattedText/Glyphs if the owner wants it visible.
@@ -288,8 +315,9 @@ public partial class WheelWindow : Window
         Canvas.SetLeft(CentreStack, c - CentreStack.Width / 2);
         Canvas.SetTop(CentreStack, top);
         _thumbBoxLeftDip = c - ThumbBoxWidth / 2;
-        // Name, then title (its DesiredSize includes its 8 px top margin), then the box's own 8 px top margin.
-        _thumbBoxTopDip = top + (shown is null ? 0 : CentreName.DesiredSize.Height) + CentreTitle.DesiredSize.Height + ThumbBox.Margin.Top;
+        // Pill (its DesiredSize includes its 8 px bottom margin, #21), name, then title (its DesiredSize includes its 8 px top margin), then the box's own 8 px top margin.
+        double pillHeight = PinPill.DesiredSize.Height; // 0 when collapsed
+        _thumbBoxTopDip = top + pillHeight + (shown is null ? 0 : CentreName.DesiredSize.Height) + CentreTitle.DesiredSize.Height + ThumbBox.Margin.Top;
 
         _shownHandle = shown?.Handle ?? IntPtr.Zero;
         if (IsVisible) UpdateThumbnail();
