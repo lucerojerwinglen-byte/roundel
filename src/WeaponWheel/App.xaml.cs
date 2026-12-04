@@ -61,6 +61,7 @@ public partial class App : Application
 
     private void Quit()
     {
+        Timing.WriteSummary();
         DisposeTray();
         _controller?.Dispose(); // removes the hooks and closes the backdrop and wheel windows
         _controller = null;
