@@ -50,6 +50,9 @@ public class PublishProfileTests
         Assert.Equal(RepoFiles.Path_("publish").TrimEnd(Path.DirectorySeparatorChar), full, ignoreCase: true);
     }
 
+    [Fact] // #51: Roundel is English only; dropping the other 13 languages saves about 16 MB
+    public void Publish_profile_keeps_only_English_satellite_resources() => Assert.Equal("en", Prop("SatelliteResourceLanguages"));
+
     [Fact]
     public void App_project_declares_Roundel_version_1_0_0() => Assert.Equal("1.0.0", RepoFiles.CsprojVersion());
 }

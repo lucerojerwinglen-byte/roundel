@@ -50,3 +50,13 @@ Release, win-x64, folder, not trimmed), measured 2026-12-04:
 - Above ADR 0007's 70-150 MB guess. The biggest parts are WPF and WinForms themselves
   (PresentationFramework 16 MB, System.Windows.Forms 13 MB, the .NET core library 13 MB).
 - Trimming would shrink it but is not supported for WPF.
+
+English only (#51, `SatelliteResourceLanguages=en` in the publish profile), measured 2026-12-05:
+
+| | Size | Files |
+|---|---|---|
+| `publish/` folder | 145 MB (146 MB on disk) | 245 |
+| Installer `RoundelSetup-1.0.0.exe` | 47 MB | 1 |
+
+- Dropping the 13 language folders saved 15-16 MB installed and about 2 MB of download
+  (they compress well). Roundel's own text is English, so nothing visible changes.

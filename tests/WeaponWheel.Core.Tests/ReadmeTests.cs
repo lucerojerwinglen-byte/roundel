@@ -42,6 +42,14 @@ public class ReadmeTests
         Assert.Contains("Apps", s);
     }
 
+    [Fact] // #51
+    public void Readme_Uninstall_section_says_pins_are_kept_and_where_they_live()
+    {
+        var s = Section("Uninstall");
+        Assert.Contains("pins", s, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(@"%AppData%\WeaponWheel", s);
+    }
+
     [Fact]
     public void Readme_Safety_section_still_links_the_security_note() => Assert.Contains("docs/security.md", Section("Safety"));
 }

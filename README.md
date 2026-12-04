@@ -22,6 +22,7 @@ Works on Windows 10 and 11 (64-bit). No .NET install needed.
 ## Uninstall
 
 Settings → Apps → Roundel → Uninstall. It closes Roundel first and removes the startup shortcut.
+Your pins stay in `%AppData%\WeaponWheel`; delete that folder to remove them too.
 
 ## Safety
 
