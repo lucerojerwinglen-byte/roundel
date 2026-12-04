@@ -195,7 +195,7 @@ internal static class Native
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 
-    // Backdrop behind the wheel (#16): dim + blur
+    // Backdrop behind the wheel (#16): see-through window for the dim (blur removed in #23)
     [StructLayout(LayoutKind.Sequential)]
     public struct MARGINS { public int Left, Right, Top, Bottom; }
 
@@ -203,28 +203,4 @@ internal static class Native
     public static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS pMarInset);
     [DllImport("user32.dll")]
     public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
-
-    // Undocumented (ADR 0005): the acrylic accent used by the shell. Layouts as used widely since Windows 10.
-    public const int WCA_ACCENT_POLICY = 19;
-    public const int ACCENT_DISABLED = 0, ACCENT_ENABLE_ACRYLICBLURBEHIND = 4;
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct ACCENT_POLICY { public int AccentState, AccentFlags; public uint GradientColor; public int AnimationId; }
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct WINDOWCOMPOSITIONATTRIBDATA { public int Attribute; public IntPtr Data; public nint SizeOfData; } // SizeOfData is SIZE_T
-
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WINDOWCOMPOSITIONATTRIBDATA data);
-
-    // Battery saver / Energy saver (SystemStatusFlag == 1)
-    [StructLayout(LayoutKind.Sequential)]
-    public struct SYSTEM_POWER_STATUS
-    {
-        public byte ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag;
-        public uint BatteryLifeTime, BatteryFullLifeTime;
-    }
-
-    [DllImport("kernel32.dll")]
-    public static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS lpSystemPowerStatus);
 }

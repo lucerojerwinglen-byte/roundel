@@ -14,7 +14,7 @@ internal sealed class WheelController : IDisposable
 
     private readonly AltTabGesture _gesture = new();
     private readonly WheelWindow _wheel = new();
-    private readonly BackdropWindow _backdrop = new(); // dim + blur behind the wheel (#16)
+    private readonly BackdropWindow _backdrop = new(); // dim behind the wheel (#16, #23)
     private readonly DispatcherTimer _timer;
     private readonly Dispatcher _ui;
     private readonly KeyboardHook _hook;

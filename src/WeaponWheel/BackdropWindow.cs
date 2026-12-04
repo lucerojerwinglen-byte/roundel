@@ -4,15 +4,14 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
-using Microsoft.Win32;
 using WeaponWheel.Core;
 
 namespace WeaponWheel;
 
 /// <summary>
-/// The full-screen layer behind the wheel (#16, ADR 0005): the desktop blurred by an acrylic accent, with a black
-/// dim layer on top that fades in on open and out on close (timing from <see cref="BackdropFade"/>).
-/// A plain (non-layered) window, because the accent blur only works on those; so Window.Opacity can't be used and
+/// The full-screen layer behind the wheel (#16, ADR 0005): a see-through window with a black
+/// dim layer that fades in on open and out on close (timing from <see cref="BackdropFade"/>).
+/// Dim only (#23; the acrylic blur was removed). A plain (non-layered) window, so Window.Opacity can't be used and
 /// the dim layer (a child Border) is faded instead. It owns the wheel, which keeps the order
 /// backdrop &lt; wheel &lt; live thumbnail host.
 /// Created and shown once at startup, parked offscreen; opening only moves it onto the monitor, so the first frame
@@ -27,14 +26,12 @@ internal sealed class BackdropWindow : Window
     private bool _opening, _fading, _onScreen;
     private double _startOpacity; // dim when the current fade began (a fade can interrupt the other one)
     private bool _usable = true;          // false if the window can't be made see-through: then no backdrop at all
-    private bool _accentApiMissing;       // SetWindowCompositionAttribute isn't there: stop trying
-    private int _appliedAccent = -1;      // last accent state sent (-1 = none yet)
 
     public BackdropWindow()
     {
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
-        AllowsTransparency = false; // must stay non-layered for the accent blur
+        AllowsTransparency = false; // kept non-layered (was needed for the old accent blur, #16)
         Background = Brushes.Transparent;
         Topmost = true;
         ShowInTaskbar = false;
@@ -67,7 +64,7 @@ internal sealed class BackdropWindow : Window
         Native.DwmSetWindowAttribute(hwnd, Native.DWMWA_BORDER_COLOR, ref noBorder, sizeof(int));
 
         // WPF paints a non-layered window's background opaque black by default; make the composition see-through
-        // so the area behind shows (blurred by the accent, or plain if the accent is off).
+        // so the desktop behind shows through the dim.
         if (HwndSource.FromHwnd(hwnd) is { CompositionTarget: { } target }) target.BackgroundColor = Colors.Transparent;
         var glass = new Native.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
         int hr = Native.DwmExtendFrameIntoClientArea(hwnd, ref glass);
@@ -76,76 +73,13 @@ internal sealed class BackdropWindow : Window
             // Without it the window could paint black; no dim at all beats a black screen.
             Trace.WriteLine($"WeaponWheel: DwmExtendFrameIntoClientArea failed (0x{hr:X8}); no backdrop");
             _usable = false;
-            return;
-        }
-        UpdateAccent();
-    }
-
-    /// <summary>
-    /// Turns the blur on when Windows allows it now ("Transparency effects" on and battery/energy saver off), else off
-    /// (dim only): with either off, the acrylic accent can render as an opaque near-black fill.
-    /// Checked on every open; SetWindowCompositionAttribute is only called when the wanted state changes.
-    /// </summary>
-    private void UpdateAccent()
-    {
-        if (_accentApiMissing) return;
-        int wanted = TransparencyEffectsOn() && !BatterySaverOn() ? Native.ACCENT_ENABLE_ACRYLICBLURBEHIND : Native.ACCENT_DISABLED;
-        if (wanted == _appliedAccent) return;
-        _appliedAccent = wanted; // cached even if the call fails, so a failing call isn't retried on every open
-        if (wanted == Native.ACCENT_DISABLED) Trace.WriteLine("WeaponWheel: transparency effects or battery saver; backdrop is dim only");
-        SetAccent(wanted);
-    }
-
-    // shortcut: undocumented API (ADR 0005); a Windows update may drop the blur, dim still works
-    // shortcut: the blur snaps on/off; only the dim fades (a non-layered window can't fade the accent); upgrade = fade a layered copy or a captured blur.
-    private void SetAccent(int accentState)
-    {
-        // The tint is almost clear (alpha 1 of 255, ABGR): the visible darkening comes from the WPF dim layer.
-        var accent = new Native.ACCENT_POLICY { AccentState = accentState, GradientColor = 0x01000000 };
-        int size = Marshal.SizeOf<Native.ACCENT_POLICY>();
-        IntPtr ptr = Marshal.AllocHGlobal(size);
-        try
-        {
-            Marshal.StructureToPtr(accent, ptr, false);
-            var data = new Native.WINDOWCOMPOSITIONATTRIBDATA { Attribute = Native.WCA_ACCENT_POLICY, Data = ptr, SizeOfData = size };
-            if (Native.SetWindowCompositionAttribute(Handle, ref data) == 0)
-                Trace.WriteLine($"WeaponWheel: SetWindowCompositionAttribute({accentState}) failed, error {Marshal.GetLastWin32Error()}; dim only");
-        }
-        catch (Exception e) when (e is EntryPointNotFoundException or DllNotFoundException)
-        {
-            _accentApiMissing = true;
-            Trace.WriteLine("WeaponWheel: blur unavailable (" + e.Message + "); dim only");
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(ptr);
         }
     }
 
-    /// <summary>Windows Settings > Personalisation > Colours > Transparency effects. Missing value = on (the default).</summary>
-    private static bool TransparencyEffectsOn()
-    {
-        try
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            return key?.GetValue("EnableTransparency") is not int value || value != 0;
-        }
-        catch (Exception e)
-        {
-            Trace.WriteLine("WeaponWheel: could not read the transparency setting (" + e.Message + ")");
-            return true;
-        }
-    }
-
-    /// <summary>Battery saver / Energy saver is on (SYSTEM_POWER_STATUS.SystemStatusFlag == 1).</summary>
-    private static bool BatterySaverOn() =>
-        Native.GetSystemPowerStatus(out var status) && status.SystemStatusFlag == 1;
-
-    /// <summary>Covers the monitor under <paramref name="cursor"/> and fades the dim in (from the current dim if a fade-out is running). Rechecks the blur first.</summary>
+    /// <summary>Covers the monitor under <paramref name="cursor"/> and fades the dim in (from the current dim if a fade-out is running).</summary>
     internal void FadeInOn(Native.POINT cursor)
     {
         if (!_usable) return;
-        UpdateAccent();
         var monitor = Native.MonitorFromPoint(cursor, Native.MONITOR_DEFAULTTONEAREST);
         var info = new Native.MONITORINFO { cbSize = Marshal.SizeOf<Native.MONITORINFO>() };
         Native.GetMonitorInfo(monitor, ref info);
@@ -206,7 +140,7 @@ internal sealed class BackdropWindow : Window
         _fading = false;
     }
 
-    /// <summary>Moves the window offscreen (keeping its size, so the next open only moves it). The blur goes with it.</summary>
+    /// <summary>Moves the window offscreen (keeping its size, so the next open only moves it).</summary>
     private void Park()
     {
         _onScreen = false;
