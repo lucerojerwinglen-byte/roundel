@@ -23,7 +23,7 @@ subagents in `.claude/agents/` as set out in `docs/agents/orchestrator.md` (ADR 
 - Build: `dotnet build`
 - Test: `dotnet test` (xUnit, pure logic in `src/WeaponWheel.Core`)
 - Run: `src/WeaponWheel/bin/Debug/net8.0-windows/WeaponWheel.exe` (sits in the background; catches Alt+Tab)
-- Stop: `Stop-Process -Name WeaponWheel` (PowerShell). There's no tray icon yet.
+- Stop: tray icon → Quit, or `Stop-Process -Name WeaponWheel` (PowerShell).
 - Lint: TODO: none set up.
 
 ## Gotchas
