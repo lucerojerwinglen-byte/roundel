@@ -76,6 +76,11 @@ public sealed class AltTabGesture
     public GestureCommand Cycle(bool next) =>
         !_paused && _state == State.Open ? (next ? GestureCommand.CycleNext : GestureCommand.CyclePrevious) : GestureCommand.None;
 
+    /// <summary>Mouse scroll while the wheel is open steps to the next / previous app, like Tab / Shift+Tab (#35).
+    /// Q and E still cycle windows inside the selected app.</summary>
+    public GestureCommand Scroll(bool next) =>
+        !_paused && _state == State.Open ? (next ? GestureCommand.StepNext : GestureCommand.StepPrevious) : GestureCommand.None;
+
     public GestureCommand Escape()
     {
         if (!_paused && _state is (State.Open or State.Pending))

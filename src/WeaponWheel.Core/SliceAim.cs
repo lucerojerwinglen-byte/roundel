@@ -18,4 +18,14 @@ public static class SliceAim
         // Shift by half a slice so slice 0 is centred on "up", not starting at it.
         return (int)Math.Floor((degrees + sliceWidth / 2) / sliceWidth) % sliceCount;
     }
+
+    /// <summary>The slice the cursor is over, given its offset from the wheel's centre (#35, ADR 0003).
+    /// Only the ring between the hub and the rim counts; over the hub or outside the circle the current slice stays,
+    /// so a mouse resting elsewhere on screen never moves the selection. Edges count as inside.</summary>
+    public static int PickOnWheel(double dx, double dy, int current, double innerRadius, double outerRadius, int sliceCount = 8)
+    {
+        double distance = Math.Sqrt(dx * dx + dy * dy);
+        if (distance < innerRadius || distance > outerRadius) return current;
+        return Pick(dx, dy, current, sliceCount, deadZone: 0);
+    }
 }
